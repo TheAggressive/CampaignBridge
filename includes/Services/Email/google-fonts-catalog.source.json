@@ -2,8 +2,8 @@
   "schemaVersion": 1,
   "repository": "google/fonts",
   "path": "tags/all/families.csv",
-  "commit": "142c8963e7606b510c93a644c82a4c4cdeae6ef9",
-  "committedAt": "2026-09-09T22:29:24Z",
-  "familyCount": 1941,
-  "sha256": "cfaebb5653151de9cee673c2c9c1fd7de2caf4d28bab6c92b3459a9efe589ef9"
+  "commit": "99c71a05dd6b9e1224bd42d3ecef52ad91f72f65",
+  "committedAt": "2026-12-14T19:13:02Z",
+  "familyCount": 1951,
+  "sha256": "ded9b7fd347cee9b1b6683a5d4436b0423a95a9788f159a3b6030f158413b09c"
 }
