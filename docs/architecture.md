@@ -107,6 +107,23 @@ release a lock, so a process that ran past its expiry cannot free a lock
 someone else now holds. The workflows accept the manager as an optional
 constructor dependency; production factories always supply it.
 
+## Stored operational health
+
+`Services/Health/Health_Snapshot` lazily reads one aggregate snapshot for a
+Site Health evaluation or Status screen. `Repository/Operational_Health_Repository`
+counts stopped watches without a candidate limit and summarizes recent stored
+delivery failures and unsuccessful reconciliation attempts. It shares the
+sweep's active-first/latest-finished watch semantics; it never hydrates provider
+payloads or decrypts credentials.
+
+`Admin/Health_Checks` evaluates the six cron/job/connection/failure/campaign/schema
+signals. `Admin/Site_Health` registers native direct tests and allowlisted debug
+fields, while `Status_Controller` renders the same evaluator results. Filters
+are registered without reading storage; privileged callbacks read a lazy,
+evaluation-local snapshot. Connection checks are historical stored evidence;
+no Site Health or Status evaluation contacts a provider. Schema drift marks
+dependent checks unavailable. Reporting never performs recovery or migration.
+
 ## Operator command adapter
 
 `CLI/Commands` registers the `campaignbridge` command tree during explicit

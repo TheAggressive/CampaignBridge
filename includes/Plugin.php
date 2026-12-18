@@ -38,6 +38,7 @@ class Plugin {
 
 		Job_Dispatcher::register();
 		\CampaignBridge\CLI\Commands::register();
+		\CampaignBridge\Admin\Site_Health::register();
 
 		RestRoutes::init();
 		\add_action( 'rest_api_init', array( RestRoutes::class, 'register' ) );
