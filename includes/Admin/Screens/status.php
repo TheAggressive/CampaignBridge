@@ -61,45 +61,17 @@ if ( $screen ) {
 				<h2><?php esc_html_e( 'CampaignBridge Health', 'campaignbridge' ); ?></h2>
 			</div>
 
-			<?php if ( 0 < (int) ( $health['unknown_campaigns'] ?? 0 ) ) : ?>
-				<div class="notice notice-warning inline">
-					<p>
-						<?php
-						echo esc_html(
-							sprintf(
-								/* translators: %d: number of campaigns whose provider outcome is unconfirmed. */
-								_n( '%d campaign needs reconciliation: the provider did not confirm a request. Open it and reconcile before doing anything else with it.', '%d campaigns need reconciliation: the provider did not confirm a request. Open each one and reconcile before doing anything else with it.', (int) $health['unknown_campaigns'], 'campaignbridge' ),
-								(int) $health['unknown_campaigns']
-							)
-						);
-						?>
-						<a href="<?php echo esc_url( admin_url( 'admin.php?page=campaignbridge-campaigns' ) ); ?>"><?php esc_html_e( 'Go to Campaigns', 'campaignbridge' ); ?></a>
-					</p>
+			<?php foreach ( ( is_array( $health['checks'] ?? null ) ? $health['checks'] : array() ) as $campaignbridge_check ) : ?>
+				<?php
+				if ( ! is_array( $campaignbridge_check ) || 'good' === ( $campaignbridge_check['status'] ?? '' ) ) {
+					continue; }
+				?>
+				<div class="notice <?php echo esc_attr( 'critical' === ( $campaignbridge_check['status'] ?? '' ) ? 'notice-error' : 'notice-warning' ); ?> inline">
+					<p><strong><?php echo esc_html( (string) ( $campaignbridge_check['label'] ?? '' ) ); ?></strong></p>
+					<?php echo wp_kses_post( (string) ( $campaignbridge_check['description'] ?? '' ) ); ?>
+					<?php echo wp_kses_post( (string) ( $campaignbridge_check['actions'] ?? '' ) ); ?>
 				</div>
-			<?php endif; ?>
-
-			<?php if ( 0 < (int) ( $campaignbridge_jobs['stopped_watches'] ?? 0 ) ) : ?>
-				<div class="notice notice-warning inline">
-					<p>
-						<?php
-						echo esc_html(
-							sprintf(
-								/* translators: %d: number of campaigns whose automatic checks stopped. */
-								_n( '%d campaign needs operator action: automatic checks could not settle it with Mailchimp. Open it for the next step.', '%d campaigns need operator action: automatic checks could not settle them with Mailchimp. Open each one for the next step.', (int) $campaignbridge_jobs['stopped_watches'], 'campaignbridge' ),
-								(int) $campaignbridge_jobs['stopped_watches']
-							)
-						);
-						?>
-						<a href="<?php echo esc_url( admin_url( 'admin.php?page=campaignbridge-campaigns' ) ); ?>"><?php esc_html_e( 'Go to Campaigns', 'campaignbridge' ); ?></a>
-					</p>
-				</div>
-			<?php endif; ?>
-
-			<?php if ( 0 < (int) ( $campaignbridge_jobs['overdue'] ?? 0 ) || 0 < (int) ( $campaignbridge_jobs['expired_leases'] ?? 0 ) || false === ( $campaignbridge_jobs['scheduled'] ?? true ) ) : ?>
-				<div class="notice notice-warning inline">
-					<p><?php esc_html_e( 'Background jobs are not running on time. WP-Cron runs only when the site receives visits or a system cron calls wp-cron.php; if WP-Cron is disabled, set up a system cron that calls it every minute.', 'campaignbridge' ); ?></p>
-				</div>
-			<?php endif; ?>
+			<?php endforeach; ?>
 
 			<div class="campaignbridge-status__info-grid">
 				<div class="campaignbridge-status__info-item">

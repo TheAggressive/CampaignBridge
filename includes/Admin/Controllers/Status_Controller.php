@@ -95,65 +95,8 @@ class Status_Controller {
 	 * @return void
 	 */
 	private function load_health_info(): void {
-		$connection = ( new \CampaignBridge\Repository\Provider_Connection_Repository() )->get( 'mailchimp' );
-		$templates  = wp_count_posts( \CampaignBridge\Post_Types\Post_Type_Email_Template::POST_TYPE );
-		$schema     = \CampaignBridge\Repository\Schema_Manager::is_current();
-		$counts     = $schema ? ( new \CampaignBridge\Repository\Campaign_Repository() )->state_counts() : array();
-
-		$this->data['health'] = array(
-			'schema_current'      => $schema,
-			'provider_connected'  => null !== $connection,
-			'provider_verified'   => null !== $connection && $connection->is_verified(),
-			'last_verified_at'    => null === $connection ? null : $connection->last_verified_at(),
-			'default_audience'    => null !== $connection && '' !== $connection->audience_id(),
-			'published_templates' => (int) ( $templates->publish ?? 0 ),
-			'campaign_states'     => $counts,
-			'campaign_total'      => array_sum( $counts ),
-			'unknown_campaigns'   => $counts[ \CampaignBridge\Domain\Campaign\Campaign_State::UNKNOWN ] ?? 0,
-			'jobs'                => $this->job_health( $schema ),
-		);
-	}
-
-	/**
-	 * Background job counts and work that should have run but has not.
-	 *
-	 * A job is overdue once it has waited five ticks past its run time.
-	 *
-	 * @param bool $schema Whether the schema is current.
-	 * @return array{counts: array<string, int>, overdue: int, expired_leases: int, oldest_overdue: string|null, scheduled: bool, stopped_watches: int}
-	 */
-	private function job_health( bool $schema ): array {
-		$jobs    = new \CampaignBridge\Repository\Job_Repository();
-		$now     = ( new \CampaignBridge\Workflow\Campaign\System_Clock() )->now();
-		$stalled = $schema
-			? $jobs->stalled( \CampaignBridge\Workflow\Job\Job_Time::after( $now, -5 * MINUTE_IN_SECONDS ), $now )
-			: array(
-				'overdue'        => 0,
-				'expired_leases' => 0,
-				'oldest_overdue' => null,
-			);
-
-		return array(
-			'counts'          => $schema ? $jobs->counts_by_state() : array(),
-			'scheduled'       => false !== wp_next_scheduled( \CampaignBridge\Cron\Job_Dispatcher::HOOK ),
-			'stopped_watches' => $schema ? $this->stopped_watches( $jobs ) : 0,
-		) + $stalled;
-	}
-
-	/**
-	 * Campaigns whose automatic checks stopped for a reason only an operator can resolve.
-	 *
-	 * @param \CampaignBridge\Repository\Job_Repository $jobs Job storage.
-	 */
-	private function stopped_watches( \CampaignBridge\Repository\Job_Repository $jobs ): int {
-		$stopped = 0;
-		foreach ( ( new \CampaignBridge\Repository\Campaign_Repository() )->watched( \CampaignBridge\Workflow\Campaign\Reconcile_Cadence::WATCHED, 200 ) as $campaign ) {
-			if ( \CampaignBridge\Workflow\Campaign\Reconcile_Watch::STOPPED === \CampaignBridge\Workflow\Campaign\Reconcile_Watch::of( $jobs, $campaign )->state ) {
-				++$stopped;
-			}
-		}
-
-		return $stopped;
+		$health               = ( new \CampaignBridge\Services\Health\Health_Snapshot() )->read();
+		$this->data['health'] = $health + array( 'checks' => \CampaignBridge\Admin\Health_Checks::evaluate( $health ) );
 	}
 
 	/**
