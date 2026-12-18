@@ -44,6 +44,13 @@ deliver.
   refusals, unsafe retry refusal, races, audit rollback, and redaction.
 - Host configuration → application: an external encryption key in
   `wp-config.php` is trusted. A defined but malformed key fails closed.
+- Stored operational state → Site Health/Status: require CampaignBridge
+  management authority for Site Health tests and debug fields. Use aggregate
+  counts and normalized timestamps only; never copy credentials, account or
+  audience identifiers, campaign/job IDs, payloads, or raw provider responses.
+  These surfaces make no provider calls and perform no recovery. Missing
+  schema data is unavailable, never a healthy zero. `Site_Health_Test` proves
+  hook wiring, failure/good states, Status parity, query bounds, and redaction.
 - Reverse proxy → WordPress: forwarded address headers are untrusted unless a
   site-owned filter validates the proxy hop.
 - Source repository → release ZIP: dependencies are locked and audited;

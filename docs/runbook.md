@@ -17,6 +17,49 @@ timeout or network failure proves nothing, so the previous result stands.
 Other admin screens never contact Mailchimp. "Not checked yet" in Status means
 nobody has opened Settings since the key was saved.
 
+**Tools → Site Health** exposes the same six operational signals as
+**CampaignBridge → Status** for users with `campaignbridge_manage`: cron,
+background jobs, the stored Mailchimp verification, repeated failures,
+campaigns needing attention, and schema health. Each warning links to Status,
+Campaigns, or provider settings; users without connection-management authority
+are directed to Status instead of restricted settings. These checks read stored
+data only, never decrypt credentials or call a provider, and do not perform
+recovery or migrations.
+
+- A missing job tick or one more than five minutes overdue needs attention.
+  `DISABLE_WP_CRON` alone is not a failure: a timely system cron can run the
+  same scheduled event.
+- Jobs queued more than five minutes past their run time, expired worker
+  leases, and failed/dead jobs need inspection. Use the WP-CLI recovery commands
+  below; never forcibly requeue a claimed job.
+- An unconfigured Mailchimp connection is informational, since HTML export is
+  available. A stored connection without successful verification needs a
+  connection manager's attention. A successful stored verification is shown
+  with its UTC timestamp and is explicitly historical, not a live health check.
+- Repeated failures warn at three failed/uncertain delivery records updated
+  within 24 hours, three failed/contradictory manual reconciliation checks in
+  that period, or three recorded unsuccessful attempts on unresolved
+  reconciliation jobs updated in that window. Job attempt counters can include
+  earlier attempts: the window applies to the job's last update, not each
+  attempt. An executing claim does not count as a failed attempt; expected
+  lock/settlement waits and operator cancellations do not contribute to this
+  repeated-failure signal. Manual check counts come from named-actor audit
+  events for provider/persistence errors or contradictory outcomes; expected
+  settle waits and permission refusals are excluded.
+- Unknown campaigns and campaigns with stopped automatic watches require
+  operator action. The counts can overlap. Stopped watches are counted across
+  every eligible campaign; an active watch takes precedence over older
+  failures, and a later campaign change releases the stopped-watch condition.
+- Missing/outdated storage is critical. Job, failure, and campaign counts are
+  then unavailable, rather than presented as healthy zeros. Open the normal
+  administration area for the existing upgrade path and inspect Status again.
+
+**Site Health → Info → CampaignBridge** includes only check statuses, counts,
+and normalized UTC timestamps. Copied debug information excludes credentials,
+account/audience identifiers, campaign/job IDs, subscriber data, payloads, and
+raw provider responses. The six checks share one snapshot per evaluation so
+they agree without repeating database reads for every check.
+
 ## Background jobs not running
 
 **Status → CampaignBridge Health** warns when background jobs are overdue,

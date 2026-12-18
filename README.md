@@ -58,6 +58,9 @@ content before it reaches a provider.
 - An HTML export provider boundary.
 - Capability-protected REST routes used by the editor and admin screens.
 - Encrypted storage for provider credentials.
+- WordPress Site Health checks and matching Status warnings for cron, jobs,
+  stored connection verification, repeated failures, campaigns needing
+  attention, and schema drift, with redacted debug information.
 - WP-CLI job inspection and safe recovery, read-only connection checks,
   campaign reconciliation, and redacted diagnostics as a named authorized user
   (see [docs/runbook.md](docs/runbook.md#wp-cli-recovery-and-diagnostics)).
