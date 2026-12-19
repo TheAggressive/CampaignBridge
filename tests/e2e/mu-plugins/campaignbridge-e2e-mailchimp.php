@@ -30,6 +30,12 @@ final class CampaignBridge_E2E_Mailchimp {
 	public static function register(): void {
 		add_filter( 'pre_http_request', array( self::class, 'intercept' ), 1, 3 );
 		add_action( 'rest_api_init', array( self::class, 'routes' ) );
+		// Simulate a delayed worker while the browser inspects the recovery screens.
+		add_action( 'init', static function (): void {
+			if ( self::state()['pause_jobs'] ?? false ) {
+				remove_action( \CampaignBridge\Cron\Job_Dispatcher::HOOK, array( \CampaignBridge\Cron\Job_Dispatcher::class, 'tick' ) );
+			}
+		}, 100 );
 	}
 
 	/**
@@ -260,6 +266,10 @@ final class CampaignBridge_E2E_Mailchimp {
 		if ( is_string( $fail ) && in_array( $fail, array( '', 'test', 'schedule', 'unschedule', 'send' ), true ) ) {
 			$state['fail'] = $fail;
 		}
+		$pause_jobs = $request->get_param( 'pause_jobs' );
+		if ( is_bool( $pause_jobs ) ) {
+			$state['pause_jobs'] = $pause_jobs;
+		}
 		self::save( $state );
 
 		// A disposable site has no connection; a development site keeps its own.
@@ -281,19 +291,20 @@ final class CampaignBridge_E2E_Mailchimp {
 		return rest_ensure_response( $state + array( 'created_connection' => $created ) );
 	}
 
-	/** @return array{campaigns: array<string, array<string, mixed>>, fail: string, calls: array<string, int>} */
+	/** @return array{campaigns: array<string, array<string, mixed>>, fail: string, calls: array<string, int>, pause_jobs?: bool} */
 	private static function state(): array {
 		$state = get_option( self::STATE );
 
 		return is_array( $state ) && isset( $state['campaigns'], $state['fail'], $state['calls'] ) ? $state : self::fresh();
 	}
 
-	/** @return array{campaigns: array<string, array<string, mixed>>, fail: string, calls: array<string, int>} */
+	/** @return array{campaigns: array<string, array<string, mixed>>, fail: string, calls: array<string, int>, pause_jobs: bool} */
 	private static function fresh(): array {
 		return array(
-			'campaigns' => array(),
-			'fail'      => '',
-			'calls'     => array(
+			'campaigns'  => array(),
+			'fail'       => '',
+			'pause_jobs' => false,
+			'calls'      => array(
 				'test'       => 0,
 				'schedule'   => 0,
 				'unschedule' => 0,

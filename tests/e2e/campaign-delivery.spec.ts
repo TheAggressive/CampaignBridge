@@ -117,6 +117,7 @@ async function cleanUp(page: Page, templateId: number): Promise<void> {
 test('operators hand off, test, schedule, and send without duplicate delivery', async ({
   page,
 }) => {
+  test.setTimeout(60_000);
   await simulatedOnly(page);
   const { id, templateId } = await approvedCampaign(page);
 
@@ -163,8 +164,9 @@ test('operators hand off, test, schedule, and send without duplicate delivery', 
       delivery.getByText('The campaign is no longer scheduled.')
     ).toBeVisible();
 
-    // Mailchimp applies the send but the response is lost.
-    await control(page, { fail: 'send' });
+    // Mailchimp applies the send but the response is lost. Keep the worker
+    // delayed while the operator inspects the recovery surfaces.
+    await control(page, { fail: 'send', pause_jobs: true });
     await delivery.getByRole('button', { name: 'Send now' }).click();
     const send = page.getByRole('dialog', { name: 'Send campaign now' });
     await send.getByRole('checkbox').check();
@@ -190,6 +192,39 @@ test('operators hand off, test, schedule, and send without duplicate delivery', 
     await expect(
       timeline.getByRole('row').filter({ hasText: 'Send' }).first()
     ).toContainText('Not confirmed');
+
+    const diagnostics = await page.context().newPage();
+    try {
+      const warning = 'Campaigns need reconciliation or operator action';
+      await diagnostics.goto('/wp-admin/admin.php?page=campaignbridge-status');
+      const statusWarning = diagnostics
+        .locator('.notice-warning')
+        .filter({ hasText: warning });
+      await expect(statusWarning).toBeVisible();
+      await expect(statusWarning).toContainText(
+        'never repeat an uncertain send'
+      );
+      await expect(
+        statusWarning.getByRole('link', { name: 'Go to Campaigns' })
+      ).toBeVisible();
+
+      await diagnostics.goto('/wp-admin/site-health.php');
+      const healthWarning = diagnostics.getByRole('button', {
+        name: new RegExp(warning),
+      });
+      await expect(healthWarning).toBeVisible();
+      await healthWarning.click();
+      const panel = diagnostics.locator(
+        '#health-check-accordion-block-campaignbridge_campaigns'
+      );
+      await expect(panel).toContainText('never repeat an uncertain send');
+      await expect(
+        panel.getByRole('link', { name: 'Go to Campaigns' })
+      ).toBeVisible();
+    } finally {
+      await diagnostics.close();
+    }
+    expect((await control(page, {})).calls.send).toBe(1);
 
     // Mailchimp reports the send in progress, then finished.
     await delivery.getByRole('button', { name: 'Reconcile' }).click();

@@ -11,6 +11,7 @@ namespace CampaignBridge\Tests\Integration;
 
 use CampaignBridge\Core\Encryption;
 use CampaignBridge\Domain\Campaign\Provider_Connection;
+use CampaignBridge\Domain\Job\Job_State;
 use CampaignBridge\Domain\Provider\Discovered_Merge_Field;
 use CampaignBridge\Domain\Provider\Discovery_Batch;
 use CampaignBridge\Domain\Provider\Discovery_Kind;
@@ -87,7 +88,7 @@ final class Provider_Webhook_Test extends Test_Case {
 			};
 
 			return array(
-				'headers'  => array(),
+				'headers'  => $reply[2] ?? array(),
 				'body'     => $reply[1],
 				'response' => array(
 					'code'    => $reply[0],
@@ -193,9 +194,37 @@ final class Provider_Webhook_Test extends Test_Case {
 		self::assertSame( $first->get_data(), $replay->get_data(), 'A duplicate is answered exactly like the original.' );
 		self::assertSame( 1, $this->hint_jobs( $campaign ), 'Every delivery for one campaign collapses into one queued check.' );
 
-		$reads = $this->reads();
+		$reads        = $this->reads();
+		$this->remote = array( 200, '{"type":"regular","status":"sent","emails_sent":3,"send_time":"' . gmdate( 'Y-m-d\TH:i:s\Z' ) . '","recipients":{"list_id":"abc123","segment_opts":{}}}' );
 		Job_Factory::runner()->run( 10 );
 		self::assertSame( $reads + 1, $this->reads() );
+		self::assertSame( 'sent', $this->campaign( $campaign )->state() );
+		self::assertSame( 200, self::deliver( $body, self::SECRET, $now + 2 )->get_status() );
+		Job_Factory::runner()->run( 10 );
+		self::assertSame( $reads + 1, $this->reads(), 'A delayed retry cannot change a settled campaign.' );
+		self::assertSame( 0, $this->actions( 'send' ) );
+	}
+
+	public function test_a_webhook_during_an_outage_retries_the_read_and_preserves_polling(): void {
+		$campaign = $this->scheduled_campaign();
+		self::store_secret( self::SECRET );
+		$this->sweep();
+		$this->remote = array( 503, '{}', array( 'retry-after' => '90' ) );
+		wp_set_current_user( 0 );
+		self::assertSame( 200, self::deliver( self::campaign_event( 'mc0042' ) )->get_status() );
+		$reads  = $this->reads();
+		$before = time();
+		self::assertSame( 1, Job_Factory::runner()->run( 10 )['retried'] );
+		$job = ( new Job_Repository() )->find_active( Campaign_Reconcile_Job::HINT_TYPE . ':campaign:' . $campaign );
+		self::assertNotNull( $job );
+		self::assertSame( Job_State::QUEUED, $job->state() );
+		self::assertSame( 'mailchimp_provider_error', $job->last_error() );
+		self::assertGreaterThanOrEqual( $before + 90, strtotime( $job->run_after() ) );
+		self::assertLessThanOrEqual( time() + 90, strtotime( $job->run_after() ) );
+		self::assertSame( $reads + 1, $this->reads() );
+		self::assertSame( 'scheduled', $this->campaign( $campaign )->state() );
+		self::assertSame( Reconcile_Watch::WATCHING, Reconcile_Watch::of( new Job_Repository(), $this->campaign( $campaign ) )->state );
+		self::assertSame( 0, $this->actions( 'send' ) );
 	}
 
 	public function test_deliveries_about_other_campaigns_or_subscribers_are_ignored(): void {

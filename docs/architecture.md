@@ -74,6 +74,14 @@ resets the job's attempts so a long-running watch never uses them up, and
 `Reconcile_Watch` reads a campaign's watch state from its jobs for the
 campaign page and Status.
 
+Both scheduled watches and webhook-triggered reconciliation retry transient
+provider read failures, including HTTP 5xx responses, through the durable job
+runner after the transport's bounded retries. A provider's Retry-After takes
+precedence over the runner's exponential backoff. A watch that exhausts its
+attempts stops and requires operator action. The provider-error classification
+for delivery mutations is preserved, so reconciliation retries cannot repeat a
+send or other delivery action.
+
 The sweep excludes active watches and unchanged campaigns with stopped watches
 before limiting its candidate batch. Existing watches therefore cannot prevent
 newer campaigns from receiving their own watches.

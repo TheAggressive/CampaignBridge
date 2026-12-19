@@ -72,6 +72,13 @@ whose worker stopped is taken over automatically after its two-minute lease;
 work that is not safe to repeat is never run again and is handed to
 reconciliation instead.
 
+During a provider outage, automatic status reads retry through the job queue
+with backoff or the provider's Retry-After delay. When a reconciliation watch
+uses up its five attempts, the campaign needs operator attention and its
+automatic checks stop. Open the campaign and reconcile after the provider is
+available, or use the authorized job recovery command below. Both paths read
+provider state without repeating delivery.
+
 ## WP-CLI recovery and diagnostics
 
 Every command requires a named WordPress user through `--user=<login-or-id>`;
