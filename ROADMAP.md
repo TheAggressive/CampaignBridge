@@ -260,6 +260,35 @@ WP-CLI recovery tools, and operational Site Health.
 429/5xx responses, timeouts, duplicate webhooks and delayed cron; every
 non-terminal campaign is recoverable or explicitly requires operator action.
 
+The recovery suites exercise this gate using isolated WordPress storage and
+simulated Mailchimp requests:
+
+- `Job_Queue_Test` and `Lock_Manager_Test` prove safe lease takeover, stale
+  owner refusal, bounded retries and abandonment of unsafe work.
+- `Background_Reconciliation_Test` proves that reconciliation recovers after
+  delayed cron and a crashed worker, while the provider receives one send.
+  Rate limits, server outages and timeouts use persisted
+  retry times. An exhausted watch stops and surfaces operator action, and
+  manual reconciliation settles it when Mailchimp recovers.
+- The draft, delivery, test-send and reconciler suites inject timeouts in
+  draft creation, content and envelope updates, provider reads, test sends,
+  scheduling, unscheduling and immediate sends. The same reviewed draft can
+  be recovered or resumed, and uncertain delivery is blocked until provider
+  evidence settles it.
+- The webhook integration and security suites replay authenticated events,
+  reject expired or invalid signatures, and prove that duplicate events and
+  a provider outage during a hinted read cannot duplicate a send or disable
+  normal polling.
+- `campaign-delivery.spec.ts` exercises an accepted send with a lost response
+  while background work is delayed. The operator sees matching warnings
+  and recovery guidance on the campaign page, Status and native Site Health,
+  then reconciles to `sent` without another send.
+
+This evidence passed locally. Milestone closeout still requires the CI exit
+gate (#175) and the live campaign-sent webhook delivery evidence tracked in
+#172. Registration and removal were verified live in M5, and the delivery
+verification may be included in the observed pilot.
+
 ### Milestone 6 — Compliance, reporting, and governance
 
 **Tracking:** #67

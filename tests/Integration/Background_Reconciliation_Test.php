@@ -10,6 +10,7 @@ declare(strict_types=1);
 namespace CampaignBridge\Tests\Integration;
 
 use CampaignBridge\Core\Encryption;
+use CampaignBridge\Core\Http_Client;
 use CampaignBridge\Domain\Campaign\Provider_Connection;
 use CampaignBridge\Domain\Job\Job_State;
 use CampaignBridge\Domain\Provider\Discovered_Merge_Field;
@@ -25,12 +26,12 @@ use CampaignBridge\Repository\Campaign_Repository;
 use CampaignBridge\Repository\Database_Transaction;
 use CampaignBridge\Repository\Delivery_Attempt_Repository;
 use CampaignBridge\Repository\Job_Repository;
+use CampaignBridge\Repository\Lock_Repository;
 use CampaignBridge\Repository\Provider_Connection_Repository;
 use CampaignBridge\Repository\Provider_Discovery_Repository;
 use CampaignBridge\Repository\Remote_Campaign_Reference_Repository;
 use CampaignBridge\Repository\Schema_Manager;
 use CampaignBridge\REST\Routes;
-use CampaignBridge\Services\Lock\Lock_Factory;
 use CampaignBridge\Services\Provider\Provider_Discovery_Factory;
 use CampaignBridge\Tests\Helpers\Test_Case;
 use CampaignBridge\Workflow\Campaign\Campaign_Clock;
@@ -41,6 +42,8 @@ use CampaignBridge\Workflow\Campaign\Reconcile_Watch;
 use CampaignBridge\Workflow\Campaign\Reconciliation_Sweep;
 use CampaignBridge\Workflow\Job\Job_Queue;
 use CampaignBridge\Workflow\Job\Job_Runner;
+use CampaignBridge\Workflow\Job\Job_Time;
+use CampaignBridge\Workflow\Lock\Lock_Manager;
 use WP_REST_Request;
 use WP_REST_Response;
 
@@ -72,7 +75,7 @@ final class Background_Reconciliation_Test extends Test_Case {
 	private array $action_replies = array();
 
 	/** Status and body Mailchimp returns when the campaign is read. */
-	private array $remote = array( 200, '{"type":"regular","status":"save","emails_sent":0,"recipients":{"list_id":"abc123","segment_opts":{}}}' );
+	private array|\WP_Error $remote = array( 200, '{"type":"regular","status":"save","emails_sent":0,"recipients":{"list_id":"abc123","segment_opts":{}}}' );
 
 	/** @var callable|null */
 	private $filter = null;
@@ -94,7 +97,7 @@ final class Background_Reconciliation_Test extends Test_Case {
 		do_action( 'rest_api_init' );
 		Routes::register();
 
-		$this->filter = function ( mixed $preempt, array $args, string $url ): array {
+		$this->filter = function ( mixed $preempt, array $args, string $url ): array|\WP_Error {
 			$method           = (string) ( $args['method'] ?? 'GET' );
 			$this->requests[] = array(
 				'method' => $method,
@@ -106,9 +109,12 @@ final class Background_Reconciliation_Test extends Test_Case {
 				'POST' === $method                => array( 200, '{"id":"mc0042","status":"save"}' ),
 				default                           => array( 200, '{}' ),
 			};
+			if ( is_wp_error( $reply ) ) {
+				return $reply;
+			}
 
 			return array(
-				'headers'  => array(),
+				'headers'  => $reply[2] ?? array(),
 				'body'     => $reply[1],
 				'response' => array(
 					'code'    => $reply[0],
@@ -147,6 +153,7 @@ final class Background_Reconciliation_Test extends Test_Case {
 
 	public function tearDown(): void {
 		global $wpdb;
+		Http_Client::use_sleeper( null );
 		remove_filter( 'pre_http_request', $this->filter );
 		foreach ( $this->template_ids as $template_id ) {
 			wp_delete_post( $template_id, true );
@@ -271,6 +278,113 @@ final class Background_Reconciliation_Test extends Test_Case {
 		self::assertSame( 0, $job?->attempts(), 'Waiting for a lock uses no attempt.' );
 	}
 
+	/** @return array<string, array{array|\WP_Error, int, int, string}> */
+	public static function read_failures(): array {
+		return array(
+			'rate limited' => array( array( 429, '{}', array( 'retry-after' => '90' ) ), 90, 1, 'mailchimp_rate_limited' ),
+			'outage'       => array( array( 503, '{}' ), 60, 3, 'mailchimp_provider_error' ),
+			'outage wait'  => array( array( 503, '{}', array( 'retry-after' => '120' ) ), 120, 1, 'mailchimp_provider_error' ),
+			'timeout'      => array( new \WP_Error( 'http_request_failed', 'cURL error 28: Operation timed out' ), 60, 3, 'mailchimp_connection_timeout' ),
+		);
+	}
+
+	/** @dataProvider read_failures */
+	public function test_provider_read_failures_durably_retry_without_repeating_an_accepted_send( array|\WP_Error $failure, int $delay, int $read_count, string $error ): void {
+		$campaign = $this->provider_draft_campaign();
+		self::assertSame( 200, $this->request( 'POST', "/{$campaign['id']}/send", array( 'expected_version' => 5, 'confirm_audience_reference' => 'abc123', 'idempotency_key' => 'bg-send' ) )->get_status() );
+		$this->sweep->sweep();
+		Http_Client::use_sleeper( static function ( float $seconds ): void {} );
+		$this->remote = $failure;
+		$reads        = $this->reads();
+		$before       = $this->campaign( $campaign['id'] );
+
+		self::assertSame( 1, $this->runner->run( 10 )['retried'] );
+		$jobs = new Job_Repository();
+		$job  = $jobs->find_active( Campaign_Reconcile_Job::dedupe_key( $campaign['id'] ) );
+		self::assertNotNull( $job );
+		self::assertSame( Job_State::QUEUED, $job->state() );
+		self::assertSame( 1, $job->attempts() );
+		self::assertSame( $error, $job->last_error() );
+		self::assertSame( Job_Time::after( $this->clock->now(), $delay ), $job->run_after() );
+		self::assertSame( $reads + $read_count, $this->reads() );
+		self::assertSame( $before->version(), $this->campaign( $campaign['id'] )->version(), 'An unavailable provider cannot change campaign state.' );
+
+		$this->clock->now += $delay - 1;
+		self::assertSame( 0, $this->runner->run( 10 )['claimed'], 'No work before the recorded retry time.' );
+		++$this->clock->now;
+		$this->remote = array( 200, '{"type":"regular","status":"sent","emails_sent":3,"send_time":"' . $this->clock->now() . '","recipients":{"list_id":"abc123","segment_opts":{}}}' );
+		self::assertSame( 1, $this->runner->run( 10 )['succeeded'] );
+		self::assertSame( 'sent', $this->campaign( $campaign['id'] )->state() );
+		self::assertSame( Job_State::SUCCEEDED, $jobs->get( $job->id() )?->state() );
+		self::assertSame( $reads + $read_count + 1, $this->reads() );
+		self::assertSame( 1, $this->actions( 'send' ) );
+	}
+
+	public function test_a_crashed_reconciliation_worker_loses_its_lease_and_lock_and_the_campaign_settles_once(): void {
+		$campaign             = $this->provider_draft_campaign();
+		$this->action_replies = array( array( 503, '' ) );
+		self::assertSame( 409, $this->request( 'POST', "/{$campaign['id']}/send", array( 'expected_version' => 5, 'confirm_audience_reference' => 'abc123', 'idempotency_key' => 'bg-send' ) )->get_status() );
+		$this->sweep->sweep();
+		$jobs      = new Job_Repository();
+		$locks     = new Lock_Repository();
+		$lock_name = 'campaign:' . $campaign['id'];
+		$now       = $this->clock->now();
+		$claims    = $jobs->claim( 'crashed-worker', $now, Job_Time::after( $now, Job_Runner::LEASE_SECONDS ), 1 );
+		self::assertCount( 1, $claims );
+		$job = $claims[0]->job;
+		self::assertTrue( $locks->acquire( $lock_name, 'crashed-lock', 'reconcile', Job_Time::after( $now, Lock_Manager::TTL_SECONDS ), $now )->acquired );
+		$reads        = $this->reads();
+		$this->remote = array( 200, '{"type":"regular","status":"sent","emails_sent":3,"send_time":"' . $now . '","recipients":{"list_id":"abc123","segment_opts":{}}}' );
+
+		self::assertSame( 0, $this->runner->run( 10 )['claimed'], 'A live lease is respected.' );
+		$this->clock->now += Job_Runner::LEASE_SECONDS + 1;
+		self::assertSame( 1, $this->runner->run( 10 )['rescheduled'], 'The reclaimed job waits for the still-held campaign lock.' );
+		self::assertSame( $reads, $this->reads() );
+		self::assertSame( 'unknown', $this->campaign( $campaign['id'] )->state() );
+		self::assertFalse( $jobs->succeed( $job->id(), 'crashed-worker', $this->clock->now() ) );
+
+		$this->clock->now += Lock_Manager::TTL_SECONDS;
+		self::assertSame( 1, $this->runner->run( 10 )['succeeded'] );
+		self::assertSame( 'sent', $this->campaign( $campaign['id'] )->state() );
+		self::assertSame( Job_State::SUCCEEDED, $jobs->get( $job->id() )?->state() );
+		self::assertFalse( $locks->release( $lock_name, 'crashed-lock' ) );
+		self::assertSame( 0, $this->runner->run( 10 )['claimed'] );
+		self::assertSame( $reads + 1, $this->reads() );
+		self::assertSame( 1, $this->actions( 'send' ) );
+	}
+
+	public function test_a_persistent_outage_exhausts_retries_and_flags_the_campaign_for_manual_recovery(): void {
+		$campaign = $this->provider_draft_campaign();
+		self::assertSame( 200, $this->request( 'POST', "/{$campaign['id']}/send", array( 'expected_version' => 5, 'confirm_audience_reference' => 'abc123', 'idempotency_key' => 'bg-send' ) )->get_status() );
+		$this->sweep->sweep();
+		$this->remote = array( 503, '{}', array( 'retry-after' => '60' ) );
+		$jobs         = new Job_Repository();
+		$job          = $jobs->find_active( Campaign_Reconcile_Job::dedupe_key( $campaign['id'] ) );
+		self::assertNotNull( $job );
+		$reads = $this->reads();
+		for ( $attempt = 1; $attempt < $job->max_attempts(); ++$attempt ) {
+			self::assertSame( 1, $this->runner->run( 10 )['retried'] );
+			$this->clock->now += 60;
+		}
+		self::assertSame( 1, $this->runner->run( 10 )['dead'] );
+		self::assertSame( $reads + $job->max_attempts(), $this->reads() );
+		self::assertSame( Job_State::DEAD, $jobs->get( $job->id() )?->state() );
+		self::assertSame( 'sending', $this->campaign( $campaign['id'] )->state() );
+		$watch = Reconcile_Watch::of( $jobs, $this->campaign( $campaign['id'] ) );
+		self::assertSame( Reconcile_Watch::STOPPED, $watch->state );
+		self::assertSame( 'mailchimp_provider_error', $watch->reason );
+		self::assertSame( 0, $this->sweep->sweep() );
+		$health = ( new \CampaignBridge\Admin\Controllers\Status_Controller() )->get_data()['health'];
+		self::assertSame( 'recommended', $health['checks']['campaigns']['status'] );
+		self::assertSame( 1, $health['jobs']['stopped_watches'] );
+
+		$this->remote = array( 200, '{"type":"regular","status":"sent","emails_sent":3,"send_time":"' . gmdate( 'Y-m-d\TH:i:s\Z' ) . '","recipients":{"list_id":"abc123","segment_opts":{}}}' );
+		self::assertSame( 200, $this->request( 'POST', "/{$campaign['id']}/reconcile" )->get_status() );
+		self::assertSame( 'sent', $this->campaign( $campaign['id'] )->state() );
+		self::assertSame( Reconcile_Watch::IDLE, Reconcile_Watch::of( $jobs, $this->campaign( $campaign['id'] ) )->state );
+		self::assertSame( 1, $this->actions( 'send' ) );
+	}
+
 	private function reconciler( string $provider ): ?Campaign_Reconciler {
 		if ( 'mailchimp' !== $provider ) {
 			return null;
@@ -287,7 +401,7 @@ final class Background_Reconciliation_Test extends Test_Case {
 			$this->clock,
 			new Mailchimp_Draft_Gateway(),
 			( new Mailchimp_Provider() )->capabilities(),
-			Lock_Factory::manager()
+			new Lock_Manager( new Lock_Repository(), new Audit_Event_Repository(), $this->clock )
 		);
 	}
 

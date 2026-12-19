@@ -230,6 +230,24 @@ final class Mailchimp_Draft_Gateway_Test extends WP_UnitTestCase {
 		self::assertCount( 1, $http->requests );
 	}
 
+	public function test_a_timed_out_draft_update_can_resume_the_same_draft(): void {
+		$timeout = new \WP_Error( 'http_request_failed', 'cURL error 28: Operation timed out' );
+		foreach ( array( array( $timeout ), array( self::reply( 200 ), $timeout ) ) as $replies ) {
+			$http    = new Sequenced_Http_Client( array_merge( $replies, array( self::reply( 200 ), self::reply( 200 ) ) ) );
+			$gateway = new Mailchimp_Draft_Gateway( $http );
+			$outcome = $gateway->sync_draft( self::settings(), 'mc9876', self::content() );
+			self::assertSame( Action_Outcome::AMBIGUOUS, $outcome->status() );
+			self::assertSame( Provider_Error_Category::TIMEOUT, $outcome->error()?->category() );
+			self::assertCount( count( $replies ), $http->requests );
+			self::assertSame( Action_Outcome::ACCEPTED, $gateway->sync_draft( self::settings(), 'mc9876', self::content() )->status() );
+			foreach ( $http->requests as $request ) {
+				self::assertContains( $request['method'], array( 'PATCH', 'PUT' ) );
+				self::assertStringContainsString( '/campaigns/mc9876', $request['url'] );
+				self::assertTrue( $request['args']['campaignbridge_retry'] );
+			}
+		}
+	}
+
 	/** @return array<string, array{string, string, bool}> */
 	public static function observations(): array {
 		return array(
@@ -294,13 +312,13 @@ final class Mailchimp_Draft_Gateway_Test extends WP_UnitTestCase {
 		$partial = ( new Mailchimp_Draft_Gateway( new Sequenced_Http_Client( array( self::reply( 200, '{"total_items":1500,"campaigns":[]}' ) ) ) ) )->find_drafts( self::settings(), 'CampaignBridge attempt-9', '2026-10-05T11:00:00Z' );
 		self::assertFalse( $partial->is_complete(), 'An empty page of a larger result proves nothing.' );
 
-		foreach ( array( self::reply( 200, 'not json' ), self::reply( 200, '{"campaigns":[]}' ), self::reply( 500 ) ) as $reply ) {
+		foreach ( array( self::reply( 200, 'not json' ), self::reply( 200, '{"campaigns":[]}' ), self::reply( 500 ), new \WP_Error( 'http_request_failed', 'Operation timed out' ) ) as $reply ) {
 			self::assertInstanceOf( Provider_Error::class, ( new Mailchimp_Draft_Gateway( new Sequenced_Http_Client( array( $reply ) ) ) )->find_drafts( self::settings(), 'x', '2026-10-05T11:00:00Z' ) );
 		}
 	}
 
 	public function test_an_unreadable_inspection_fails_closed(): void {
-		foreach ( array( self::reply( 200, 'not json' ), self::reply( 200, '{"status":"save"}' ), self::reply( 503 ) ) as $reply ) {
+		foreach ( array( self::reply( 200, 'not json' ), self::reply( 200, '{"status":"save"}' ), self::reply( 503 ), new \WP_Error( 'http_request_failed', 'Operation timed out' ) ) as $reply ) {
 			$state = ( new Mailchimp_Draft_Gateway( new Sequenced_Http_Client( array( $reply ) ) ) )->inspect_draft( self::settings(), 'mc9876' );
 			self::assertInstanceOf( Provider_Error::class, $state );
 		}

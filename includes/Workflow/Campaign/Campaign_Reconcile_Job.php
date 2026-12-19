@@ -10,6 +10,8 @@ declare(strict_types=1);
 namespace CampaignBridge\Workflow\Campaign;
 
 use CampaignBridge\Domain\Campaign\Campaign_Source;
+use CampaignBridge\Domain\Campaign\Provider_Error;
+use CampaignBridge\Domain\Campaign\Provider_Error_Category;
 use CampaignBridge\Domain\Job\Job;
 use CampaignBridge\Workflow\Job\Job_Handler;
 use CampaignBridge\Workflow\Job\Job_Lease;
@@ -134,7 +136,7 @@ final class Campaign_Reconcile_Job implements Job_Handler {
 	 * {@inheritDoc}
 	 *
 	 * Never called for this retry-safe handler except after its last attempt;
-	 * the campaign stays as it is, and the sweep starts a new watch.
+	 * the campaign stays as it is and the stopped watch requires operator action.
 	 */
 	public function abandoned( Job $job ): void {}
 
@@ -153,7 +155,7 @@ final class Campaign_Reconcile_Job implements Job_Handler {
 			return Job_Outcome::again( $error->retry_after() ?? self::BUSY_WAIT );
 		}
 		$provider = $result->provider_error();
-		if ( Campaign_Workflow_Error::PROVIDER_FAILED === $code && null !== $provider && $provider->is_retryable() ) {
+		if ( Campaign_Workflow_Error::PROVIDER_FAILED === $code && null !== $provider && self::retryable_read( $provider ) ) {
 			return Job_Outcome::retry( $provider->code(), $provider->retry_after() );
 		}
 
@@ -189,7 +191,7 @@ final class Campaign_Reconcile_Job implements Job_Handler {
 		}
 		if ( Campaign_Workflow_Error::PROVIDER_FAILED === $code ) {
 			$provider = $result->provider_error();
-			if ( null !== $provider && ! $provider->is_retryable() ) {
+			if ( null !== $provider && ! self::retryable_read( $provider ) ) {
 				return Job_Outcome::failed( $provider->code() );
 			}
 
@@ -197,5 +199,14 @@ final class Campaign_Reconcile_Job implements Job_Handler {
 		}
 
 		return Job_Outcome::failed( $code );
+	}
+
+	/**
+	 * Reconciliation only reads the provider, so an outage can use durable backoff.
+	 *
+	 * @param Provider_Error $error Normalized provider error.
+	 */
+	private static function retryable_read( Provider_Error $error ): bool {
+		return $error->is_retryable() || Provider_Error_Category::PROVIDER_ERROR === $error->category();
 	}
 }
