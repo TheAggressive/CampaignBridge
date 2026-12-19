@@ -160,6 +160,24 @@ final class CampaignBridge_E2E_Mailchimp {
 				)
 			);
 		}
+		if ( 'GET' === $method && 1 === preg_match( '#^/reports/([^/]+)$#', $path, $report ) ) {
+			$state['calls']['report'] = ( $state['calls']['report'] ?? 0 ) + 1;
+			$campaign = $state['campaigns'][ $report[1] ] ?? null;
+			if ( 'report' === $state['fail'] || ! is_array( $campaign ) || 'sent' !== $campaign['status'] ) {
+				$state['fail'] = '';
+				self::save( $state );
+				return self::json( 404, array( 'title' => 'Resource Not Found' ) );
+			}
+			self::save( $state );
+			return self::json( 200, array(
+				'id' => $report[1], 'list_id' => $campaign['list_id'], 'type' => 'regular',
+				'send_time' => $campaign['send_time'], 'emails_sent' => $campaign['emails_sent'],
+				'bounces' => array( 'soft_bounces' => 1 ),
+				'opens' => array( 'opens_total' => 2, 'unique_opens' => 1, 'last_open' => '' ),
+				'clicks' => array( 'clicks_total' => 0, 'unique_subscriber_clicks' => 0 ),
+				'unsubscribed' => 0, 'abuse_reports' => 0,
+			) );
+		}
 		if ( 1 !== preg_match( '#^/campaigns/([^/]+)(/content|/actions/([a-z-]+))?$#', $path, $matches ) || ! isset( $state['campaigns'][ $matches[1] ] ) ) {
 			return self::json( 404, array( 'title' => 'Resource Not Found' ) );
 		}
@@ -263,7 +281,7 @@ final class CampaignBridge_E2E_Mailchimp {
 			unset( $state['campaigns'][ $forget ] );
 		}
 		$fail = $request->get_param( 'fail' );
-		if ( is_string( $fail ) && in_array( $fail, array( '', 'test', 'schedule', 'unschedule', 'send' ), true ) ) {
+		if ( is_string( $fail ) && in_array( $fail, array( '', 'test', 'schedule', 'unschedule', 'send', 'report' ), true ) ) {
 			$state['fail'] = $fail;
 		}
 		$pause_jobs = $request->get_param( 'pause_jobs' );
@@ -309,6 +327,7 @@ final class CampaignBridge_E2E_Mailchimp {
 				'schedule'   => 0,
 				'unschedule' => 0,
 				'send'       => 0,
+				'report'     => 0,
 			),
 		);
 	}

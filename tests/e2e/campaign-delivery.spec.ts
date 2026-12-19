@@ -1,3 +1,4 @@
+import { expectAccessible } from './support/axe';
 import { expect, test, type Page } from './support/fixtures';
 
 const CAMPAIGNS_PATH = '/wp-admin/admin.php?page=campaignbridge-campaigns';
@@ -6,7 +7,7 @@ const CONTENT =
 
 interface Simulation {
   fail: string;
-  calls: Record<'test' | 'schedule' | 'unschedule' | 'send', number>;
+  calls: Record<'test' | 'schedule' | 'unschedule' | 'send' | 'report', number>;
 }
 
 type ApiFetch = <T>(
@@ -249,6 +250,52 @@ test('operators hand off, test, schedule, and send without duplicate delivery', 
       timeline.getByText('Reconciled with the provider').first()
     ).toBeVisible();
     await expect(page.getByText('qa@example.test')).toHaveCount(0);
+
+    // Reporting reads the aggregate endpoint only after the operator asks.
+    const report = page.locator('.campaignbridge-campaigns__report');
+    await expect(
+      report.getByRole('heading', { name: 'Campaign report' })
+    ).toBeVisible();
+    expect((await control(page, {})).calls.report).toBe(0);
+    await report.getByRole('button', { name: 'Load report' }).click();
+    await expect(report.getByText('Retrieved', { exact: true })).toBeVisible();
+    await expect(
+      report
+        .getByText('Emails sent', { exact: true })
+        .locator('xpath=following-sibling::*[1]')
+    ).toHaveText('3');
+    await expect(
+      report
+        .getByText('Soft bounces', { exact: true })
+        .locator('xpath=following-sibling::*[1]')
+    ).toHaveText('1');
+    await expect(
+      report
+        .getByText('Hard bounces', { exact: true })
+        .locator('xpath=following-sibling::*[1]')
+    ).toHaveText('Unavailable');
+    expect((await control(page, {})).calls.report).toBe(1);
+    await expectAccessible(
+      page,
+      '.campaignbridge-campaigns__report',
+      'loaded report'
+    );
+    await control(page, { fail: 'report' });
+    await report.getByRole('button', { name: 'Refresh report' }).click();
+    await expect(
+      report.getByText('Showing the last retrieved report.')
+    ).toBeVisible();
+    await expectAccessible(
+      page,
+      '.campaignbridge-campaigns__report',
+      'failed report refresh'
+    );
+    await expect(
+      report
+        .getByText('Emails sent', { exact: true })
+        .locator('xpath=following-sibling::*[1]')
+    ).toHaveText('3');
+    expect((await control(page, {})).calls.send).toBe(1);
   } finally {
     await cleanUp(page, templateId);
   }

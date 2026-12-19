@@ -19,6 +19,7 @@ import {
 } from './api';
 import { CampaignTimeline } from './CampaignTimeline';
 import { DeliveryPanel } from './DeliveryPanel';
+import { ReportPanel } from './ReportPanel';
 import { Diagnostics } from './Diagnostics';
 import { providerLabel, stateLabels } from './labels';
 import { ReviewPreview } from './ReviewPreview';
@@ -413,6 +414,14 @@ export function CampaignDetail({
         config={config}
         onChange={updated => setCampaign(updated)}
       />
+
+      {campaign.actions.includes('view_report') && (
+        <ReportPanel
+          key={campaign.id}
+          campaignId={campaign.id}
+          providerName={providerLabel(campaign.provider, providerNames)}
+        />
+      )}
 
       <CampaignTimeline campaign={campaign} />
 

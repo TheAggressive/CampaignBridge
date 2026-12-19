@@ -62,7 +62,7 @@ class Mailchimp_Provider extends Abstract_Provider {
 		'send'                       => true,
 		'cancel'                     => false,
 		'reconcile'                  => true,
-		'reports'                    => false,
+		'reports'                    => true,
 		'webhooks'                   => true,
 	);
 

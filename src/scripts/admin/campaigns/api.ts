@@ -6,6 +6,7 @@ import type {
   Campaign,
   CampaignCollection,
   CampaignQuery,
+  CampaignReport,
   Diagnostic,
   ReviewedSnapshot,
   Snapshot,
@@ -61,6 +62,13 @@ export function listCampaigns(
 ): Promise<CampaignCollection> {
   return apiFetch<CampaignCollection>({
     path: withQuery(`${NAMESPACE}/campaigns`, campaignQueryArgs(query)),
+  });
+}
+
+/** Explicitly retrieve the provider's current aggregate report. */
+export function getCampaignReport(id: string): Promise<CampaignReport> {
+  return apiFetch<CampaignReport>({
+    path: `${NAMESPACE}/campaigns/${encodeURIComponent(id)}/report`,
   });
 }
 

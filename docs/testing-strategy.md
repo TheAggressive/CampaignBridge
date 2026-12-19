@@ -75,7 +75,7 @@ visible string is translatable and that script translations reach the screen.
 | `m4-journey.spec.ts` | Onboarding through template, campaign, review, approval, provider draft, test, guarded schedule and send, and reconciliation, in the UI |
 | `role-matrix.spec.ts` | Author, manager, approver, deliverer, and outsider each see only their data, menus, buttons, and published actions |
 | `campaign-states.spec.ts` | Accessible empty, loading, offline, stale, and denied states; keyboard-only creation; reduced motion; translatable strings |
-| `campaign-delivery.spec.ts` | An accepted but unconfirmed send during delayed background work, matching recovery warnings in Status and Site Health, blocked delivery controls, and manual reconciliation to sent with one provider send |
+| `campaign-delivery.spec.ts` | An accepted but unconfirmed send during delayed background work, matching recovery warnings in Status and Site Health, blocked delivery controls, manual reconciliation to sent with one provider send, and an accessible aggregate report with a failed refresh |
 
 CI copies both plugins into the disposable E2E site. Neither is in the release
 package. Locally, delivery, journey, matrix, and state specs skip unless they

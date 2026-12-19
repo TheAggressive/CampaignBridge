@@ -168,7 +168,8 @@
 }
 
 .campaignbridge-campaigns__summary dl,
-.campaignbridge-campaigns__envelope {
+.campaignbridge-campaigns__envelope,
+.campaignbridge-campaigns__report dl {
   display: grid;
   grid-template-columns: max-content minmax(0, 1fr);
   gap: 6px 16px;
@@ -185,7 +186,8 @@
 }
 
 .campaignbridge-campaigns__review,
-.campaignbridge-campaigns__delivery {
+.campaignbridge-campaigns__delivery,
+.campaignbridge-campaigns__report {
   display: grid;
   gap: 16px;
 }

@@ -11,6 +11,8 @@ namespace CampaignBridge\REST;
 
 use CampaignBridge\Core\Campaign_Authorizer;
 use CampaignBridge\Domain\Campaign\Campaign;
+use CampaignBridge\Domain\Campaign\Campaign_State;
+use CampaignBridge\Services\Campaign\Campaign_Report_Factory;
 use CampaignBridge\Services\Campaign\Delivery_Policy_Reader;
 use CampaignBridge\Workflow\Campaign\Campaign_Actions;
 use CampaignBridge\Workflow\Campaign\Campaign_Actor;
@@ -52,7 +54,8 @@ final class Campaign_Rest_Resource {
 				$actor,
 				$campaign,
 				Delivery_Policy_Reader::current(),
-				( new Campaign_Authorizer() )->can_use_template( $actor, $campaign->template_id() )
+				( new Campaign_Authorizer() )->can_use_template( $actor, $campaign->template_id() ),
+				Campaign_State::SENT === $campaign->state() && null !== Campaign_Report_Factory::gateway( $campaign->provider() )
 			),
 		);
 	}
