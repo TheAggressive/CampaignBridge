@@ -19,8 +19,8 @@ content before it reaches a provider.
 > lifecycle from WordPress admin: a first-run checklist, the Campaigns list,
 > review and approval, guarded delivery confirmations, and a campaign timeline
 > with reconciliation recovery. Scheduled, sending, and unconfirmed campaigns
-> are also reconciled automatically in the background. Reporting remains
-> roadmap work. See
+> are also reconciled automatically in the background. Authorized operators can
+> request an aggregate Mailchimp report for sent campaigns. See
 > [ROADMAP.md](ROADMAP.md) for the product contract and delivery plan.
 
 ## What is available now
@@ -64,15 +64,19 @@ content before it reaches a provider.
 - WP-CLI job inspection and safe recovery, read-only connection checks,
   campaign reconciliation, and redacted diagnostics as a named authorized user
   (see [docs/runbook.md](docs/runbook.md#wp-cli-recovery-and-diagnostics)).
+- On-demand campaign reporting for sent Mailchimp campaigns, with provider
+  counts for sends, bounces, opens, clicks, unsubscribes and abuse reports,
+  retrieval time and provider activity timestamps.
 - Opt-in delivery policies: separation of duties between approval and
   delivery, and an allowlist of test-recipient domains.
 
 CampaignBridge can create one Mailchimp draft from an approved campaign, send
 tests of that draft to up to five named addresses, schedule, unschedule, or
 send it now, and reconcile an outcome Mailchimp did not confirm, from the
-campaign's page in WordPress admin or through its REST API. It does not cancel
-an in-flight send or report on provider
-campaigns. A campaign whose outcome reconciliation cannot settle must be
+campaign's page in WordPress admin or through its REST API. The same campaign
+page exposes aggregate reporting after the campaign reaches `sent`. In-flight
+cancellation requires Mailchimp. A campaign
+whose outcome reconciliation cannot settle must be
 resolved in Mailchimp (see [docs/runbook.md](docs/runbook.md)).
 
 ## Current workflow

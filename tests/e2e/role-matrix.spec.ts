@@ -269,6 +269,7 @@ test('each operator role sees only its own data and actions', async ({
       schedule: 0,
       unschedule: 0,
       send: 0,
+      report: 0,
     });
   } finally {
     for (const id of campaigns) await archiveCampaign(page, id);

@@ -16,6 +16,7 @@ use CampaignBridge\Repository\Campaign_Repository;
 use CampaignBridge\Repository\Provider_Connection_Repository;
 use CampaignBridge\Repository\Schema_Manager;
 use CampaignBridge\REST\Campaign_Routes;
+use CampaignBridge\REST\Campaign_Report_Routes;
 use CampaignBridge\REST\Routes;
 use CampaignBridge\Tests\Helpers\Test_Case;
 use WP_REST_Request;
@@ -75,22 +76,24 @@ final class Campaign_Routes_Security_Test extends Test_Case {
 					str_ends_with( $route, '/approve' ), str_ends_with( $route, '/provider-draft' ) => 'can_approve_campaigns',
 					str_ends_with( $route, '/test-send' ) => 'can_test_campaigns',
 					str_ends_with( $route, '/schedule' ), str_ends_with( $route, '/unschedule' ), str_ends_with( $route, '/reconcile' ), str_ends_with( $route, '/send' ) => 'can_deliver_campaigns',
+					str_ends_with( $route, '/report' ) => 'can_read_reports',
 					default => 'can_access_campaigns',
 				};
-				self::assertSame( array( Campaign_Routes::class, $expected ), $endpoint['permission_callback'], $route );
+				self::assertSame( array( 'can_read_reports' === $expected ? Campaign_Report_Routes::class : Campaign_Routes::class, $expected ), $endpoint['permission_callback'], $route );
 				++$guarded;
 			}
 		}
-		self::assertSame( 23, $guarded );
+		self::assertSame( 24, $guarded );
 
 		$campaign = $this->create_campaign()['id'];
 		wp_set_current_user( 0 );
 		self::assertSame( 401, $this->request( 'GET', self::COLLECTION )->get_status() );
 		self::assertSame( 401, $this->request( 'GET', self::COLLECTION . "/{$campaign}" )->get_status() );
+		self::assertSame( 401, $this->request( 'GET', self::COLLECTION . "/{$campaign}/report" )->get_status() );
 
 		$uncapable = $this->create_test_user( array( 'role' => 'editor' ) );
 		wp_set_current_user( $uncapable );
-		foreach ( array( array( 'GET', '' ), array( 'POST', '' ), array( 'GET', "/{$campaign}" ), array( 'POST', "/{$campaign}/archive" ) ) as $call ) {
+		foreach ( array( array( 'GET', '' ), array( 'POST', '' ), array( 'GET', "/{$campaign}" ), array( 'GET', "/{$campaign}/report" ), array( 'POST', "/{$campaign}/archive" ) ) as $call ) {
 			$refused = $this->request(
 				$call[0],
 				self::COLLECTION . $call[1],

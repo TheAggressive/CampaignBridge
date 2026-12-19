@@ -279,6 +279,7 @@ test('an operator goes from first run to a reconciled send without leaving WordP
       schedule: 1,
       unschedule: 1,
       send: 1,
+      report: 0,
     });
     const timeline = screen.locator('.campaignbridge-campaigns__timeline');
     for (const event of [

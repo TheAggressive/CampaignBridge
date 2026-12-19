@@ -362,6 +362,16 @@ attempt was recorded.
   was saved with entries that are not domains, so all tests are blocked
   until it is corrected.
 
+## Viewing a campaign report
+
+Open a sent campaign and choose **Load report**. The report requires campaign
+access and `campaignbridge_view_reports`. It displays aggregate provider
+counts and the time CampaignBridge retrieved them. Missing values are labeled
+Unavailable. Opens and clicks reflect the provider's tracking, and email send
+counts do not establish inbox delivery. If a refresh fails, the screen keeps
+the last retrieved report and its original time while displaying the failure.
+Refresh again once the provider is available or its requested wait has elapsed.
+
 ## Release procedure
 
 1. Run the complete quality pipeline.

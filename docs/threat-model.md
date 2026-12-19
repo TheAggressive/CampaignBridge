@@ -17,6 +17,7 @@ deliver.
 | Cancel | Not supported: Mailchimp's in-flight cancel needs Mailchimp Pro and cannot recall delivered mail |
 | Remote-state reconciliation and ambiguous-outcome recovery | Shipped, on demand and in the background, read-only toward the provider |
 | Mailchimp campaign webhooks | Shipped, opt-in; signed deliveries only bring reconciliation forward |
+| Aggregate campaign reports | Shipped; explicit authorized read of sent campaigns |
 
 ## Trust boundaries
 
@@ -51,6 +52,15 @@ deliver.
   These surfaces make no provider calls and perform no recovery. Missing
   schema data is unavailable, never a healthy zero. `Site_Health_Test` proves
   hook wiring, failure/good states, Status parity, query bounds, and redaction.
+- Campaign reports: require `campaignbridge_view_reports`, campaign object
+  access, and a sent campaign. The Mailchimp API field projection excludes
+  subscriber identities, share-report credentials, member-level data, and other report
+  sections. The gateway validates the returned campaign/audience IDs and
+  normalizes only counts and event timestamps. Report payloads are transient;
+  neither provider responses nor report history are persisted. Report reads
+  are rate-limited and use the existing trusted HTTP origin and no-store REST
+  headers. `Campaign_Report_Route_Test` exercises permission, redaction, and
+  identity refusal through the registered route.
 - Reverse proxy → WordPress: forwarded address headers are untrusted unless a
   site-owned filter validates the proxy hop.
 - Source repository → release ZIP: dependencies are locked and audited;

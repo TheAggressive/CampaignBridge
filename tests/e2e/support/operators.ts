@@ -45,7 +45,7 @@ export function installed(page: Page, path: string): Promise<boolean> {
 export interface Simulation {
   campaigns: Record<string, unknown>;
   fail: string;
-  calls: Record<'test' | 'schedule' | 'unschedule' | 'send', number>;
+  calls: Record<'test' | 'schedule' | 'unschedule' | 'send' | 'report', number>;
   created_connection?: boolean;
 }
 

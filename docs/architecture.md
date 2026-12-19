@@ -86,6 +86,23 @@ The sweep excludes active watches and unchanged campaigns with stopped watches
 before limiting its candidate batch. Existing watches therefore cannot prevent
 newer campaigns from receiving their own watches.
 
+## Campaign reporting
+
+`Campaign_Report_Workflow` uses the existing authorized campaign/reference
+read to select a `Provider_Report_Gateway` for a sent campaign. The actor
+needs report authority in addition to campaign object access. The Mailchimp
+adapter checks the stored campaign and audience IDs against the aggregate
+report response and passes only validated aggregate counts and event times to
+`Provider_Report`. Each missing or malformed metric is null. The REST route
+adds a UTC retrieval timestamp after a successful read and sends a no-store
+response. The campaign detail exposes an explicit load or refresh action,
+keeping provider traffic outside ordinary campaign and status reads.
+
+This initial reporting contract is on-demand. Credentials are decrypted for
+the single request and the response is projected to aggregate fields. Reports
+and refresh attempts leave campaign versions, delivery state, and the remote
+reference unchanged.
+
 ## Provider webhooks
 
 Webhooks only make reconciliation prompter; polling stays the source of

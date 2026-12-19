@@ -30,7 +30,8 @@ final class Campaign_Authorizer implements Campaign_Template_Authority {
 			user_can( $user_id, Capabilities::CREATE_CAMPAIGNS ),
 			user_can( $user_id, Capabilities::MANAGE ),
 			user_can( $user_id, Capabilities::SEND_CAMPAIGNS ),
-			user_can( $user_id, Capabilities::TEST_CAMPAIGNS )
+			user_can( $user_id, Capabilities::TEST_CAMPAIGNS ),
+			user_can( $user_id, Capabilities::VIEW_REPORTS )
 		);
 	}
 

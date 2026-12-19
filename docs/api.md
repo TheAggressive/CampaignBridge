@@ -50,6 +50,7 @@ All routes are under `/campaignbridge/v1`. Every action route is `POST`.
 | `POST` | `/campaigns/{id}/snapshot` | `expected_version` | `snapshot` | 200 snapshot result |
 | `GET` | `/campaigns/{id}/reviewed-snapshot` | — | `reviewed_snapshot` | 200 reviewed snapshot |
 | `GET` | `/campaigns/{id}/remote` | — | history | 200 campaign and provider reference |
+| `GET` | `/campaigns/{id}/report` | — | reporting | 200 aggregate report |
 | `POST` | `/campaigns/{id}/validation` | — | `validate` | 200 validation result |
 | `POST` | `/campaigns/{id}/preview` | — | `preview` | 200 preview result |
 | `POST` | `/campaigns/{id}/submit` | `expected_version` | `submit_for_review` | 200 campaign |
@@ -105,7 +106,9 @@ truncated.
   or `campaignbridge_manage`. `/approve`, `/provider-draft`, `/schedule`,
   and `/unschedule` also require `campaignbridge_send_campaigns`. `/test-send` also requires
   `campaignbridge_test_campaigns`, which is separate from approval and send
-  authority. Callers without these capabilities receive
+  authority. `/report` requires `campaignbridge_view_reports` in addition to
+  normal campaign access.
+  Callers without these capabilities receive
   `rest_forbidden` (401 logged out, 403 logged in) before any campaign is
   loaded.
 - Object authority remains in the workflow. Holders of
@@ -169,6 +172,7 @@ machine, so operator screens never restate those rules:
 | `schedule`, `send` | `provider_draft`, the user may deliver, and, under separation of duties, is not the recorded approver |
 | `unschedule` | `scheduled` and the user may deliver |
 | `reconcile` | `provider_draft`, `scheduled`, `sending`, or `unknown`, and the user may deliver |
+| `view_report` | `sent`, the provider supports reports, and the user has report authority |
 | `archive` | the state can still move to `archived` |
 | `duplicate` | the user can create campaigns |
 
@@ -681,6 +685,34 @@ audit log already holds in redacted form: no credentials, provider payloads,
 recipient addresses, or test-send recipients. `actor.name` is the user's
 display name, or `null` when the user no longer exists.
 
+### Aggregate campaign reports
+
+`GET /campaigns/{id}/report` retrieves the aggregate report for a `sent`
+campaign whose provider supports reporting. The caller must have
+`campaignbridge_view_reports` and the existing campaign object authority.
+The `view_report` action advertises this authority and supported state.
+The endpoint resolves the remote campaign and audience from stored references,
+checks both against the provider response, and returns `Cache-Control: no-store`.
+
+The response contains `provider`, `sent_at`, `last_open_at`, `last_click_at`,
+`fetched_at` (the time CampaignBridge retrieved the report), and `metrics`.
+All times use UTC ISO 8601; unknown activity times are null. `metrics` contains
+`emails_sent`, `hard_bounces`, `soft_bounces`, `opens`, `unique_opens`, `clicks`,
+`unique_clickers` (unique recipients who clicked), `unsubscribed`, and
+`abuse_reports`. Each count is a non-negative integer or null when unavailable.
+The provider-reported send count describes send activity. The recorded live
+Mailchimp report in `tests/Fixtures/Mailchimp/reports.json` shows a finished
+send that soft-bounced; inbox delivery and engagement rates are not inferred.
+
+Each call performs a bounded read of the provider's aggregate endpoint.
+Mailchimp's [campaign report endpoint](https://mailchimp.com/developer/marketing/api/reports/get-campaign-report/)
+supports a field projection, which the adapter uses to restrict the requested data.
+Unsent campaigns are refused with 409. Provider errors return the normalized
+campaign error envelope (502, or 429 for provider throttling, with
+`retry_after` when supplied). Missing reports and identity mismatches return
+errors without report data. Report retrieval changes no campaign state or
+delivery attempts, and the report is not persisted.
+
 ### Delivery policies
 
 Managers (`campaignbridge_manage`) set opt-in governance policies on the
@@ -759,7 +791,8 @@ request is refused with `503 rate_limit_unavailable`.
   described above.
 - 30 per window: each versioned lifecycle mutation (template, targeting,
   submit, approve, revoke-approval, archive).
-- Unlimited: reads (`GET`), which are bounded by pagination instead.
+- 10 per window: the on-demand provider report (`GET /campaigns/{id}/report`).
+- Unlimited: other reads (`GET`), which are bounded by pagination where applicable.
 
 ## Provider capabilities and discovery
 

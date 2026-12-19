@@ -27,6 +27,7 @@ export type CampaignAction =
   | 'unschedule'
   | 'send'
   | 'reconcile'
+  | 'view_report'
   | 'archive'
   | 'duplicate';
 
@@ -105,6 +106,27 @@ export interface Campaign {
   scheduled_for: string | null;
   approved_by_user_id: number | null;
   actions: CampaignAction[];
+}
+
+/** Aggregate counts as reported by the provider. Null means unavailable. */
+export interface CampaignReport {
+  provider: string;
+  sent_at: string;
+  last_open_at: string | null;
+  last_click_at: string | null;
+  fetched_at: string;
+  metrics: Record<
+    | 'emails_sent'
+    | 'hard_bounces'
+    | 'soft_bounces'
+    | 'opens'
+    | 'unique_opens'
+    | 'clicks'
+    | 'unique_clickers'
+    | 'unsubscribed'
+    | 'abuse_reports',
+    number | null
+  >;
 }
 
 export interface Pagination {

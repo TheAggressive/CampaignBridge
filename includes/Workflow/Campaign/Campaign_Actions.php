@@ -38,6 +38,7 @@ final class Campaign_Actions {
 	public const UNSCHEDULE      = 'unschedule';
 	public const SEND            = 'send';
 	public const RECONCILE       = 'reconcile';
+	public const VIEW_REPORT     = 'view_report';
 	public const ARCHIVE         = 'archive';
 	public const DUPLICATE       = 'duplicate';
 
@@ -59,14 +60,15 @@ final class Campaign_Actions {
 	 * @param Campaign             $campaign        Campaign as read.
 	 * @param Delivery_Policy|null $policy          Site delivery policy; null applies none.
 	 * @param bool                 $template_access Whether the actor may use the campaign's template.
+	 * @param bool                 $provider_reports Whether the provider supports reports.
 	 * @return array<int, string>
 	 */
-	public static function for( Campaign_Actor $actor, Campaign $campaign, ?Delivery_Policy $policy = null, bool $template_access = true ): array {
+	public static function for( Campaign_Actor $actor, Campaign $campaign, ?Delivery_Policy $policy = null, bool $template_access = true, bool $provider_reports = false ): array {
 		if ( ! $actor->can_manage( $campaign ) ) {
 			return array();
 		}
 		if ( ! $template_access ) {
-			return array_values( array_diff( self::for( $actor, $campaign, $policy ), self::TEMPLATE_ACTIONS ) );
+			return array_values( array_diff( self::for( $actor, $campaign, $policy, true, $provider_reports ), self::TEMPLATE_ACTIONS ) );
 		}
 
 		$state   = $campaign->state();
@@ -86,6 +88,9 @@ final class Campaign_Actions {
 			$actions[] = self::REVOKE_APPROVAL;
 		}
 		array_push( $actions, ...self::delivery( $actor, $campaign, $policy ) );
+		if ( Campaign_State::SENT === $state && $provider_reports && $actor->can_report( $campaign ) ) {
+			$actions[] = self::VIEW_REPORT;
+		}
 		if ( Campaign_State_Machine::can_transition( $state, Campaign_State::ARCHIVED ) ) {
 			$actions[] = self::ARCHIVE;
 		}
@@ -139,6 +144,6 @@ final class Campaign_Actions {
 	 * @return array<int, string>
 	 */
 	public static function all(): array {
-		return array( self::EDIT, self::SNAPSHOT, self::SUBMIT, self::APPROVE, self::REVOKE_APPROVAL, self::PROVIDER_DRAFT, self::TEST_SEND, self::SCHEDULE, self::UNSCHEDULE, self::SEND, self::RECONCILE, self::ARCHIVE, self::DUPLICATE );
+		return array( self::EDIT, self::SNAPSHOT, self::SUBMIT, self::APPROVE, self::REVOKE_APPROVAL, self::PROVIDER_DRAFT, self::TEST_SEND, self::SCHEDULE, self::UNSCHEDULE, self::SEND, self::RECONCILE, self::VIEW_REPORT, self::ARCHIVE, self::DUPLICATE );
 	}
 }

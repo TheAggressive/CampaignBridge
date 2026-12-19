@@ -48,10 +48,10 @@ but it is not yet a complete campaign-management and delivery product.
 | ------------------ | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------- |
 | Template authoring | Native WordPress block editor; draft/save/publish; autosave; native revisions; allowlisted duplication; constrained Core/CampaignBridge block grammar; read-only post selection and immutable snapshot inputs | Reusable sections and patterns |
 | Email generation | Deterministic HTML/plain compiler; compiled preview/export; immutable content/design inputs; structured diagnostics; artifact fingerprints; durable immutable campaign snapshots and exact approved-artifact references | Provider handoff and delivery |
-| Providers | Canonical encrypted connection repository; truthful Mailchimp verification; normalized connection/provider errors; Mailchimp discovery; idempotent Mailchimp draft handoff; bounded Mailchimp test sends; guarded Mailchimp schedule/unschedule/send; on-demand and background reconciliation; retry policy with Retry-After; signed Mailchimp campaign webhooks; HTML export boundary | Reporting |
-| Campaigns | Durable provider-neutral campaigns, snapshots, attempts and audit history; authoritative state machine; canonical create/edit/audience/snapshot/validate/preview/review/approve/revoke/archive/duplicate workflows; optimistic concurrency; stable permission-safe campaign REST contracts; operator screens for the whole lifecycle | Durable background jobs |
-| Admin | Settings, Brand Kit, provider connection/verification, campaign list and creation, onboarding checklist, review/approval, provider handoff and guarded delivery confirmations, campaign timeline and reconciliation recovery, truthful status | Reporting and compliance surfaces |
-| API | Editor/content support routes, Brand Kit, compiled preview, template revision restore and core template REST lifecycle; campaign, delivery, reconciliation, history, and onboarding APIs | Reporting APIs |
+| Providers | Canonical encrypted connection repository; truthful Mailchimp verification; normalized connection/provider errors; Mailchimp discovery; idempotent Mailchimp draft handoff; bounded Mailchimp test sends; guarded Mailchimp schedule/unschedule/send; on-demand and background reconciliation; retry policy with Retry-After; signed Mailchimp campaign webhooks; on-demand aggregate Mailchimp reporting; HTML export boundary | Additional providers and reporting history |
+| Campaigns | Durable provider-neutral campaigns, snapshots, attempts and audit history; authoritative state machine; canonical create/edit/audience/snapshot/validate/preview/review/approve/revoke/archive/duplicate workflows; optimistic concurrency; stable permission-safe campaign REST contracts; durable background jobs; operator screens for the whole lifecycle | Retention and governance |
+| Admin | Settings, Brand Kit, provider connection/verification, campaign list and creation, onboarding checklist, review/approval, provider handoff and guarded delivery confirmations, campaign timeline and reconciliation recovery, truthful status, sent-campaign report | Compliance and operational reporting surfaces |
+| API | Editor/content support routes, Brand Kit, compiled preview, template revision restore and core template REST lifecycle; campaign, delivery, reconciliation, history, onboarding and on-demand reporting APIs | Governance APIs |
 | Operations         | Hardened CI, security/accessibility gates, signed/reproducible packaging, runbook foundations; authorized WP-CLI job recovery, connection checks, reconciliation, and redacted diagnostics; shared Site Health/Status checks and copy-safe debug information                                                                                                                                                                                                                                                                                      | Operational metrics and support tooling                             |
 
 The README is intentionally conservative: only shipped capabilities belong in
@@ -284,8 +284,8 @@ simulated Mailchimp requests:
   and recovery guidance on the campaign page, Status and native Site Health,
   then reconciles to `sent` without another send.
 
-This evidence passed locally. Milestone closeout still requires the CI exit
-gate (#175) and the live campaign-sent webhook delivery evidence tracked in
+The recovery evidence passed the CI exit gate (#175). Milestone closeout still
+requires the live campaign-sent webhook delivery evidence tracked in
 #172. Registration and removal were verified live in M5, and the delivery
 verification may be included in the observed pilot.
 
@@ -302,6 +302,11 @@ provider-report provenance, redacted structured logs/support bundles, data-flow
 inventory, incident/threat-model updates, and credential-rotation procedures.
 Compliance checks needed to block earlier approval/send travel with those
 features rather than waiting until M6.
+
+The first reporting slice (#201) provides explicit aggregate reports for sent
+campaigns, including provider counts and event timestamps alongside retrieval
+time. The read uses the stored remote campaign and audience references, and
+returns unavailable metrics as null. It retains no raw reports or report history.
 
 **Exit gate:** incomplete campaigns cannot reach provider draft/send, and a
 security review confirms credential, PII, retention, audit, webhook and deletion

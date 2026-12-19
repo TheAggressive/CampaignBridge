@@ -63,14 +63,12 @@ final class Provider_Capabilities_Test extends WP_UnitTestCase {
 				Provider_Operation::UNSCHEDULE,
 				Provider_Operation::SEND,
 				Provider_Operation::RECONCILE,
+				Provider_Operation::REPORTS,
 				Provider_Operation::WEBHOOKS,
 			),
 			$capabilities->supported()
 		);
-		// In-flight cancel and reports are not implemented.
-		foreach ( array( 'cancel', 'reports' ) as $operation ) {
-			self::assertFalse( $capabilities->supports( $operation ), $operation );
-		}
+		self::assertFalse( $capabilities->supports( Provider_Operation::CANCEL ) );
 		self::assertSame( $capabilities->to_array(), ( new Mailchimp_Discovery() )->capabilities()->to_array() );
 	}
 

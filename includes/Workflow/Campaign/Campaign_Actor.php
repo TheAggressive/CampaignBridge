@@ -25,6 +25,7 @@ final class Campaign_Actor {
 	 * @param bool $can_manage_all Whether the user manages every campaign.
 	 * @param bool $can_approve    Whether the user may approve and deliver.
 	 * @param bool $can_test       Whether the user may send tests.
+	 * @param bool $can_report     Whether the user may view provider reports.
 	 * @throws \InvalidArgumentException When a value is invalid.
 	 */
 	public function __construct(
@@ -32,7 +33,8 @@ final class Campaign_Actor {
 		private readonly bool $can_create,
 		private readonly bool $can_manage_all,
 		private readonly bool $can_approve,
-		private readonly bool $can_test = false
+		private readonly bool $can_test = false,
+		private readonly bool $can_report = false
 	) {
 		if ( 1 > $user_id ) {
 			throw new \InvalidArgumentException( 'Campaign actor must be a positive user ID.' );
@@ -87,6 +89,15 @@ final class Campaign_Actor {
 	 */
 	public function can_test( Campaign $campaign ): bool {
 		return $this->can_test && $this->can_manage( $campaign );
+	}
+
+	/**
+	 * Whether the actor may read aggregate provider reports for this campaign.
+	 *
+	 * @param Campaign $campaign Campaign as read.
+	 */
+	public function can_report( Campaign $campaign ): bool {
+		return $this->can_report && $this->can_manage( $campaign );
 	}
 
 	/**
