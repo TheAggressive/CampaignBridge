@@ -6,6 +6,10 @@
 
 `bin/release/verify-package.sh` inspects and extracts the ZIP rather than trusting staging. It verifies the checksum, top-level directory, forbidden and required paths, version contract, and PHP syntax.
 
+PHP syntax validation in CI, package creation, and extracted-package
+verification uses the supported PHP version's multi-file lint command.
+Each invocation checks every passed file and fails on any syntax error.
+
 Publishing is a manual workflow action. Merge and push events run quality gates but cannot publish a release as a side effect.
 
 `master` is pull-request-only and has no ruleset bypass actors. Semantic release

@@ -49,6 +49,6 @@ if [[ "${header_version}" != "${version}" || "${constant_version}" != "${version
 	exit 1
 fi
 
-find "${extracted}/${slug}" -type f -name '*.php' -print0 | xargs -0 -n1 php -l >/dev/null
+find "${extracted}/${slug}" -type f -name '*.php' -print0 | xargs -0 php -l >/dev/null
 
 echo "Verified ${zip_path}"

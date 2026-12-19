@@ -68,9 +68,9 @@ jobs:
 
       - name: Check PHP
         run: |
-          find includes tests -name '*.php' -print0 | xargs -0 -n1 php -l >/dev/null
-          php -l campaignbridge.php
-          php -l uninstall.php
+          set -euo pipefail
+          find includes tests -name '*.php' -print0 | xargs -0 php -l >/dev/null
+          php -l campaignbridge.php uninstall.php
           pnpm lint:php
           pnpm phpstan
 
@@ -80,10 +80,12 @@ jobs:
           pnpm typecheck
           pnpm format:check
 
+      - name: Run JavaScript unit tests
+        run: pnpm test:js
+
   phpunit:
     name: PHPUnit (${{ matrix.suite }})
     runs-on: ubuntu-24.04
-    needs: quality
     timeout-minutes: 15
     strategy:
       fail-fast: false
@@ -151,7 +153,6 @@ jobs:
   minimum-supported-wordpress:
     name: Minimum WordPress (7.1 / PHP 8.4)
     runs-on: ubuntu-24.04
-    needs: quality
     timeout-minutes: 20
 
     services:
@@ -215,7 +216,6 @@ jobs:
   build:
     name: Build assets
     runs-on: ubuntu-24.04
-    needs: quality
     timeout-minutes: 10
 
     steps:
@@ -248,10 +248,14 @@ jobs:
           retention-days: 7
 
   e2e:
-    name: Browser E2E
+    name: Browser E2E (shard ${{ matrix.shard }})
     runs-on: ubuntu-24.04
     needs: build
     timeout-minutes: 15
+    strategy:
+      fail-fast: false
+      matrix:
+        shard: [1, 2]
 
     services:
       mysql:
@@ -354,27 +358,23 @@ jobs:
             sleep 1
           done
 
-      - name: Run browser accessibility tests
-        env:
-          CB_E2E_BASE_URL: http://127.0.0.1:8889
-          CB_E2E_ADMIN_USER: campaignbridge
-          CB_E2E_ADMIN_PASSWORD: campaignbridge-e2e
-          CB_E2E_WP_CLI: '["php","${{ runner.temp }}/campaignbridge-tools/wp","--path=${{ runner.temp }}/wordpress"]'
-        run: pnpm test:e2e:accessibility:ci
-
       - name: Run browser tests
         env:
           CB_E2E_BASE_URL: http://127.0.0.1:8889
           CB_E2E_ADMIN_USER: campaignbridge
           CB_E2E_ADMIN_PASSWORD: campaignbridge-e2e
           CB_E2E_WP_CLI: '["php","${{ runner.temp }}/campaignbridge-tools/wp","--path=${{ runner.temp }}/wordpress"]'
-        run: pnpm test:e2e:ci
+          SHARD_INDEX: ${{ matrix.shard }}
+          SHARD_TOTAL: ${{ strategy.job-total }}
+        # The full sharded suite includes the browser accessibility specs.
+        # Each shard keeps a single worker on its own disposable WordPress site.
+        run: pnpm test:e2e:ci --shard="$SHARD_INDEX/$SHARD_TOTAL" --workers=1
 
       - name: Upload browser diagnostics
         if: always()
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
-          name: browser-e2e
+          name: browser-e2e-${{ matrix.shard }}
           path: |
             playwright-report/
             test-results/playwright/
@@ -385,7 +385,7 @@ jobs:
   package:
     name: Package plugin
     runs-on: ubuntu-24.04
-    needs: [build, phpunit, minimum-supported-wordpress, e2e]
+    needs: [quality, build, phpunit, minimum-supported-wordpress, e2e]
     timeout-minutes: 10
 
     steps:
