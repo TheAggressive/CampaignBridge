@@ -39,9 +39,17 @@ async function publishTemplate(page: Page, title: string): Promise<number> {
           'Hello {{cb:subscriber.first_name}}, the October drop is live.',
       }),
     ]);
-    wp.data
-      .dispatch('core/block-editor')
-      .insertBlocks(section, undefined, root.clientId);
+    wp.data.dispatch('core/block-editor').insertBlocks(
+      [
+        section,
+        wp.blocks.createBlock('campaignbridge/compliance-footer', {
+          businessName: 'Journey Sender',
+          address: '123 Example Street, Phoenix, AZ 85001',
+        }),
+      ],
+      undefined,
+      root.clientId
+    );
   });
   await expect
     .poll(() =>

@@ -108,9 +108,12 @@ final class Campaign_Workflow_Test extends Test_Case {
 				'post_type'    => Post_Type_Email_Template::POST_TYPE,
 				'post_status'  => 'publish',
 				'post_title'   => 'Initial campaign',
-				'post_content' => '<!-- wp:campaignbridge/container /-->',
+				'post_content' => '<!-- wp:campaignbridge/container --><!-- wp:campaignbridge/compliance-footer {"businessName":"Example Shop","address":"123 Example Street, Phoenix, AZ 85001"} /--><!-- /wp:campaignbridge/container -->',
 			)
 		);
+		update_post_meta( $this->template_id, 'campaignbridge_subject', 'Initial campaign' );
+		update_post_meta( $this->template_id, 'campaignbridge_sender_name', 'Example Shop' );
+		update_post_meta( $this->template_id, 'campaignbridge_sender_email', 'news@example.com' );
 		$this->actor       = new Campaign_Actor( 7, true, false, true );
 		$this->workflow    = $this->workflow( $this->audits );
 	}
@@ -325,7 +328,38 @@ final class Campaign_Workflow_Test extends Test_Case {
 		self::assertSame( Campaign_Workflow_Error::MISSING_SNAPSHOT, $this->workflow->submit_for_review( $this->actor, $campaign->id(), 1 )->error()?->code() );
 	}
 
+	public function test_provider_approval_requires_frozen_footer_and_envelope(): void {
+		$content = get_post_field( 'post_content', $this->template_id );
+		wp_update_post( array( 'ID' => $this->template_id, 'post_content' => '<!-- wp:campaignbridge/container /-->' ) );
+		delete_post_meta( $this->template_id, 'campaignbridge_sender_email' );
+		update_post_meta( $this->template_id, 'campaignbridge_unsubscribe_url', 'https://example.com/unsubscribe' );
+		$campaign = $this->create_campaign();
+		$id       = $campaign->id();
+
+		$validated = $this->workflow->validate( $this->actor, $id );
+		self::assertFalse( $validated->is_success() );
+		self::assertSame(
+			array( 'compliance.envelope.incomplete', 'compliance.footer.missing', 'compliance.unsubscribe.provider_required' ),
+			array_values( array_map( static fn ( $diagnostic ): string => $diagnostic->code(), array_filter( $validated->compile_result()->diagnostics(), static fn ( $diagnostic ): bool => $diagnostic->is_error() ) ) )
+		);
+		self::assertTrue( $this->workflow->preview( $this->actor, $id )->is_success() );
+		self::assertTrue( $this->workflow->snapshot( $this->actor, $id, 1 )->is_success() );
+		self::assertTrue( $this->workflow->submit_for_review( $this->actor, $id, 2 )->is_success() );
+
+		wp_update_post( array( 'ID' => $this->template_id, 'post_content' => $content ) );
+		update_post_meta( $this->template_id, 'campaignbridge_sender_email', 'news@example.com' );
+		delete_post_meta( $this->template_id, 'campaignbridge_unsubscribe_url' );
+		self::assertTrue( $this->workflow->validate( $this->actor, $id )->is_success() );
+		self::assertSame( Campaign_Workflow_Error::VALIDATION_FAILED, $this->workflow->approve( $this->actor, $id, 3 )->error()?->code() );
+		self::assertSame( 3, $this->campaigns->get( $id )?->version() );
+
+		self::assertTrue( $this->workflow->snapshot( $this->actor, $id, 3 )->is_success() );
+		self::assertTrue( $this->workflow->approve( $this->actor, $id, 4 )->is_success() );
+	}
+
 	public function test_html_export_only_campaign_reaches_approval_without_provider_or_audience(): void {
+		wp_update_post( array( 'ID' => $this->template_id, 'post_content' => '<!-- wp:campaignbridge/container /-->' ) );
+		delete_post_meta( $this->template_id, 'campaignbridge_sender_email' );
 		$created = $this->workflow->create( $this->actor, 7, $this->template_id );
 		self::assertTrue( $created->is_success() );
 		$campaign = $created->campaign();

@@ -313,22 +313,23 @@ final class Campaign_Rest_Schema {
 		return array(
 			'type'                 => 'object',
 			'additionalProperties' => false,
-			'required'             => array( 'id', 'revision', 'fingerprint', 'created_at', 'envelope' ),
+			'required'             => array( 'id', 'revision', 'fingerprint', 'created_at', 'envelope', 'provider_compliance' ),
 			'properties'           => array(
-				'envelope'    => self::envelope(),
-				'id'          => array(
+				'envelope'            => self::envelope(),
+				'provider_compliance' => self::diagnostics(),
+				'id'                  => array(
 					'type'    => 'string',
 					'pattern' => self::IDENTIFIER_PATTERN,
 				),
-				'revision'    => array(
+				'revision'            => array(
 					'type'    => 'integer',
 					'minimum' => 1,
 				),
-				'fingerprint' => array(
+				'fingerprint'         => array(
 					'type'    => 'string',
 					'pattern' => '^sha256:[0-9a-f]{64}$',
 				),
-				'created_at'  => self::timestamp(),
+				'created_at'          => self::timestamp(),
 			),
 		);
 	}

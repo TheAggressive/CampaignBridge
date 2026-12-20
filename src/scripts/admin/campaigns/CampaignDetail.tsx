@@ -171,7 +171,11 @@ export function CampaignDetail({
       'snapshot',
       () =>
         takeSnapshot(campaign).then(result => {
-          setCheck(result.validation);
+          setCheck(
+            campaign.provider && result.snapshot.provider_compliance?.length
+              ? null
+              : result.validation
+          );
           return result.campaign;
         }),
       __('The email is ready for review.', 'campaignbridge')
@@ -392,14 +396,24 @@ export function CampaignDetail({
             </dd>
           </dl>
         )}
-        {envelope && !envelope.complete && campaign.provider && (
-          <Notice status='warning' isDismissible={false}>
-            {__(
-              'The provider will refuse this email until the template’s subject and sender are complete. Fix them in the template settings, then refresh from the template.',
-              'campaignbridge'
-            )}
+        {campaign.provider &&
+        reviewed?.snapshot.provider_compliance?.length &&
+        ['draft', 'ready_for_review', 'approved', 'provider_draft'].includes(
+          campaign.state
+        ) ? (
+          <Notice status='error' isDismissible={false}>
+            {campaign.state === 'provider_draft'
+              ? __(
+                  'This provider draft cannot be delivered. Correct the template, duplicate the campaign, and review the new snapshot. Retire the old draft in the provider.',
+                  'campaignbridge'
+                )
+              : __(
+                  'Resolve these requirements before provider delivery. Refresh the snapshot after editing the template.',
+                  'campaignbridge'
+                )}
+            <Diagnostics diagnostics={reviewed.snapshot.provider_compliance} />
           </Notice>
-        )}
+        ) : null}
 
         {reviewed && <ReviewPreview artifact={reviewed.artifact} />}
         {campaign.active_snapshot_id && !reviewed && !failure && (

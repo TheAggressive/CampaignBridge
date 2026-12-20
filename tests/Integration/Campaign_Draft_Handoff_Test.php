@@ -344,6 +344,16 @@ final class Campaign_Draft_Handoff_Test extends Test_Case {
 		self::assertSame( 'approved', $this->campaigns->get( $second->id() )?->state() );
 	}
 
+	public function test_legacy_approved_snapshot_without_footer_cannot_create_a_draft(): void {
+		wp_update_post( array( 'ID' => $this->template_id, 'post_content' => '<!-- wp:campaignbridge/container /-->' ) );
+		$campaign = $this->approved_campaign( legacy: true );
+		$result   = $this->handoff->create_draft( $this->approver, $campaign->id(), $campaign->version(), 'legacy-draft', self::settings() );
+		self::assertSame( Campaign_Workflow_Error::VALIDATION_FAILED, $result->error()?->code() );
+		self::assertStringContainsString( 'Add a compliance footer', (string) $result->error()?->message() );
+		self::assertSame( 0, $this->gateway->creates );
+		self::assertSame( array(), $this->attempts->for_campaign( $campaign->id() ) );
+	}
+
 	public function test_preconditions_are_checked_before_any_provider_call(): void {
 		$approved = $this->approved_campaign();
 		$author   = new Campaign_Actor( 7, true, false, false );
@@ -375,6 +385,7 @@ final class Campaign_Draft_Handoff_Test extends Test_Case {
 			'incomplete envelope'       => array( 'Hello', array( 'campaignbridge_subject' => 'Spring sale' ), array( 'FNAME' ), 'sender_name_missing' ),
 			'undiscovered merge field'  => array( 'Hello {{cb:subscriber.last_name}}', $complete, array(), 'Refresh merge fields' ),
 			'missing merge field'       => array( 'Hello {{cb:subscriber.last_name}}', $complete, array( 'FNAME' ), 'cannot substitute' ),
+			'custom unsubscribe URL'   => array( 'Hello', array_merge( $complete, array( 'campaignbridge_unsubscribe_url' => 'https://example.com/unsubscribe' ) ), array( 'FNAME' ), 'Clear the custom unsubscribe URL' ),
 			'literal provider syntax'   => array( 'Hello *|FNAME|*', $complete, array( 'FNAME' ), 'literal provider merge syntax' ),
 			'literal syntax in subject' => array( 'Hello', array_merge( $complete, array( 'campaignbridge_subject' => 'Hi *|EMAIL|*' ) ), array( 'FNAME' ), 'approved subject' ),
 		);
@@ -392,7 +403,7 @@ final class Campaign_Draft_Handoff_Test extends Test_Case {
 		} else {
 			$this->cache_merge_fields( $fields );
 		}
-		$campaign = $this->approved_campaign();
+		$campaign = $this->approved_campaign( legacy: true );
 
 		$result = $this->handoff->create_draft( $this->approver, $campaign->id(), $campaign->version(), 'draft-key-1', self::settings() );
 
@@ -410,7 +421,7 @@ final class Campaign_Draft_Handoff_Test extends Test_Case {
 				'post_type'    => Post_Type_Email_Template::POST_TYPE,
 				'post_status'  => 'publish',
 				'post_title'   => 'Handoff template',
-				'post_content' => '<!-- wp:campaignbridge/container --><!-- wp:campaignbridge/section --><!-- wp:paragraph --><p>' . $paragraph . '</p><!-- /wp:paragraph --><!-- /wp:campaignbridge/section --><!-- /wp:campaignbridge/container -->',
+				'post_content' => '<!-- wp:campaignbridge/container --><!-- wp:campaignbridge/section --><!-- wp:paragraph --><p>' . $paragraph . '</p><!-- /wp:paragraph --><!-- /wp:campaignbridge/section --><!-- wp:campaignbridge/compliance-footer {"businessName":"Example Shop","address":"123 Example Street, Phoenix, AZ 85001"} /--><!-- /wp:campaignbridge/container -->',
 			)
 		);
 		$meta = $meta ?? array(
@@ -427,11 +438,19 @@ final class Campaign_Draft_Handoff_Test extends Test_Case {
 		return $id;
 	}
 
-	private function approved_campaign( ?string $provider = 'mailchimp', ?string $audience = self::AUDIENCE ): Campaign {
+	private function approved_campaign( ?string $provider = 'mailchimp', ?string $audience = self::AUDIENCE, bool $legacy = false ): Campaign {
 		$created = $this->workflow->create( $this->approver, 7, $this->template_id, $provider, $audience )->campaign();
 		self::assertNotNull( $created );
 		self::assertTrue( $this->workflow->snapshot( $this->approver, $created->id(), 1 )->is_success() );
 		self::assertTrue( $this->workflow->submit_for_review( $this->approver, $created->id(), 2 )->is_success() );
+		if ( $legacy ) {
+			// Simulate an approval persisted before required provider controls were enforced.
+			$reviewed = $this->campaigns->get( $created->id() );
+			self::assertNotNull( $reviewed );
+			$approved = $reviewed->approve_by( 7, $reviewed->updated_at() );
+			self::assertTrue( $this->campaigns->compare_and_swap( $approved, 3 ) );
+			return $approved;
+		}
 		$approved = $this->workflow->approve( $this->approver, $created->id(), 3 )->campaign();
 		self::assertSame( 'approved', $approved?->state() );
 

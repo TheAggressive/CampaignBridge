@@ -55,6 +55,7 @@ export interface Snapshot {
   fingerprint: string;
   created_at: string;
   envelope: Envelope | null;
+  provider_compliance: Diagnostic[];
 }
 
 /** The stored artifact of the active snapshot, as reviewed. */

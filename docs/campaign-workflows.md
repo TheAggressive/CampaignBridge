@@ -83,10 +83,32 @@ A snapshot also freezes the template's authored envelope: subject, preview
 text, sender name, and sender email. It is read in the same template load as
 the content, so both come from the same edit. The envelope is captured as
 authored, even when incomplete, so HTML-export-only review and approval are
-unchanged. `Campaign_Envelope::problems()` reports what a provider handoff
-would refuse, and the snapshot audit records only whether the envelope is
+supported. `Campaign_Envelope::problems()` reports incomplete or invalid
+envelope fields, and the snapshot audit records only whether the envelope is
 complete, never its values. Provider handoff (#77) uses the approved
 snapshot's envelope, never the live template.
+
+Provider-targeted campaigns additionally require a compliance footer and a
+complete envelope at approval. The compiler validates the footer's placement,
+nonempty postal address and visible unsubscribe label. The template's custom
+unsubscribe URL must be empty so the footer uses the canonical provider token.
+Mailchimp translates it into its native unsubscribe link, which helps preserve
+the reviewed content ([Mailchimp footer requirements](https://mailchimp.com/help/about-campaign-footers/)).
+Validation checks these requirements against the live capture. Snapshot
+creation and submission support review of incomplete campaigns, and
+approval checks the frozen snapshot. A correction requires a refreshed
+snapshot and approval. The reviewed-snapshot response exposes the frozen
+provider requirements as structured diagnostics.
+
+Draft handoff, test delivery, schedule, and send repeat the same checks before
+provider access, including for snapshots approved before this gate existed.
+Historical snapshots and their fingerprints remain readable. For an existing
+incomplete provider draft, correct the template, duplicate the campaign, and
+review the new snapshot. Retire the old unsent draft through the provider.
+Reconciliation and unscheduling remain available for existing remote campaigns.
+These checks establish the presence of required authored controls. Actual
+postal address accuracy, verified sender identity, and recipient permission
+remain operational responsibilities.
 
 ## Concurrency and results
 

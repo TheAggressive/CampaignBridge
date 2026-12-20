@@ -308,6 +308,10 @@ campaigns, including provider counts and event timestamps alongside retrieval
 time. The read uses the stored remote campaign and audience references, and
 returns unavailable metrics as null. It retains no raw reports or report history.
 
+Provider campaign readiness (#205) requires a valid frozen envelope, a
+compliance footer with an authored postal address, and a provider-resolved
+unsubscribe link at approval and every new provider delivery operation.
+
 **Exit gate:** incomplete campaigns cannot reach provider draft/send, and a
 security review confirms credential, PII, retention, audit, webhook and deletion
 boundaries.
