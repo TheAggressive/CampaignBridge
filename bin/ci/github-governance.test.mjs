@@ -67,12 +67,46 @@ test('workflow-run policy resolves the pull request without an Actions API looku
   );
 });
 
-test('release packaging requires every runtime test gate', () => {
+test('release packaging requires quality and every runtime test gate', () => {
   assert.match(
     ciWorkflow,
-    /package:\s+[\s\S]*?needs: \[build, phpunit, minimum-supported-wordpress, e2e\]/u
+    /package:\s+[\s\S]*?needs: \[quality, build, phpunit, minimum-supported-wordpress, e2e\]/u
   );
   assert.match(ciWorkflow, /release:\s+[\s\S]*?needs: package/u);
+  for (const gate of [
+    'quality',
+    'phpunit',
+    'minimum-supported-wordpress',
+    'build',
+    'e2e',
+    'package',
+  ]) {
+    assert.ok(ciWorkflow.includes(`needs.${gate}.result != 'success'`), gate);
+  }
+});
+
+test('CI executes JavaScript tests as part of the required quality job', () => {
+  const quality = ciWorkflow.slice(
+    ciWorkflow.indexOf('\n  quality:'),
+    ciWorkflow.indexOf('\n  phpunit:')
+  );
+  assert.match(quality, /pnpm test:js/u);
+});
+
+test('browser shards run the entire suite independently and retain their diagnostics', () => {
+  const e2e = ciWorkflow.slice(
+    ciWorkflow.indexOf('\n  e2e:'),
+    ciWorkflow.indexOf('\n  package:')
+  );
+  assert.match(e2e, /fail-fast: false/u);
+  assert.match(e2e, /shard: \[1, 2\]/u);
+  assert.match(e2e, /SHARD_INDEX: \$\{\{ matrix\.shard \}\}/u);
+  assert.match(e2e, /SHARD_TOTAL: \$\{\{ strategy\.job-total \}\}/u);
+  assert.match(
+    e2e,
+    /run: pnpm test:e2e:ci --shard="\$SHARD_INDEX\/\$SHARD_TOTAL" --workers=1\s*$/mu
+  );
+  assert.match(e2e, /name: browser-e2e-\$\{\{ matrix\.shard \}\}/u);
 });
 
 test('CI exercises the declared minimum WordPress and PHP versions', () => {
