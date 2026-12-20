@@ -179,7 +179,7 @@ final class Campaign_Routes_Test extends Test_Case {
 		self::assertTrue( $snapshot->get_data()['validation']['valid'] );
 		self::assertSame( $snapshot->get_data()['snapshot']['fingerprint'], $snapshot->get_data()['validation']['fingerprint'] );
 		self::assertMatchesRegularExpression( '/^sha256:[0-9a-f]{64}$/', $snapshot->get_data()['snapshot']['fingerprint'] );
-		// The envelope is frozen even when incomplete; only provider handoff requires it.
+		// HTML-only review can freeze and approve an incomplete envelope.
 		self::assertFalse( $snapshot->get_data()['snapshot']['envelope']['complete'] );
 		self::assertContains( 'subject_missing', $snapshot->get_data()['snapshot']['envelope']['problems'] );
 
@@ -335,6 +335,25 @@ final class Campaign_Routes_Test extends Test_Case {
 		self::assertNull( $preview->get_data()['preview']['sample'] );
 
 		$this->assert_error( 409, 'missing_snapshot', $this->action( $invalid['id'], 'submit', array( 'expected_version' => 1 ) ) );
+	}
+
+	public function test_provider_compliance_diagnostics_are_visible_and_block_approval(): void {
+		$campaign = $this->create_campaign( null, null, array( 'provider' => 'provider-one', 'audience_reference' => 'audience-one' ) )->get_data()['campaign'];
+		$id       = $campaign['id'];
+		$checked  = $this->action( $id, 'validation' );
+		self::assertSame( 200, $checked->get_status() );
+		self::assertFalse( $checked->get_data()['validation']['valid'] );
+		self::assertContains( 'compliance.footer.missing', array_column( $checked->get_data()['validation']['diagnostics'], 'code' ) );
+
+		$snapshot = $this->action( $id, 'snapshot', array( 'expected_version' => 1 ) );
+		self::assertSame( 200, $snapshot->get_status() );
+		$this->assert_schema( Campaign_Rest_Schema::snapshot_result(), $snapshot );
+		$diagnostics = $snapshot->get_data()['snapshot']['provider_compliance'];
+		self::assertSame( array( 'compliance.envelope.incomplete', 'compliance.footer.missing' ), array_column( $diagnostics, 'code' ) );
+
+		$this->action( $id, 'submit', array( 'expected_version' => 2 ) );
+		$this->assert_error( 400, 'validation_failed', $this->action( $id, 'approve', array( 'expected_version' => 3 ) ) );
+		self::assertSame( 3, ( new Campaign_Repository() )->get( $id )?->version() );
 	}
 
 	public function test_an_image_without_an_authored_height_snapshots_and_reloads(): void {

@@ -3,7 +3,7 @@ import { expect, test, type Page } from './support/fixtures';
 
 const CAMPAIGNS_PATH = '/wp-admin/admin.php?page=campaignbridge-campaigns';
 const CONTENT =
-  '<!-- wp:campaignbridge/container --><!-- wp:campaignbridge/section --><!-- wp:paragraph --><p>Delivery check, {{cb:subscriber.first_name}}. <a href="{{cb:campaign.unsubscribe_url}}">Unsubscribe</a></p><!-- /wp:paragraph --><!-- /wp:campaignbridge/section --><!-- /wp:campaignbridge/container -->';
+  '<!-- wp:campaignbridge/container --><!-- wp:campaignbridge/section --><!-- wp:paragraph --><p>Delivery check, {{cb:subscriber.first_name}}. <a href="{{cb:campaign.unsubscribe_url}}">Unsubscribe</a></p><!-- /wp:paragraph --><!-- /wp:campaignbridge/section --><!-- wp:campaignbridge/compliance-footer {"businessName":"Example Shop","address":"123 Example Street, Phoenix, AZ 85001"} /--><!-- /wp:campaignbridge/container -->';
 
 interface Simulation {
   fail: string;

@@ -198,7 +198,7 @@ snapshot that no longer reproduces its artifact returns
 ```json
 {
   "campaign": { "…": "campaign" },
-  "snapshot": { "id": "snapshot-…", "revision": 1, "fingerprint": "sha256:…", "created_at": "…", "envelope": { "…": "…" } },
+  "snapshot": { "id": "snapshot-…", "revision": 1, "fingerprint": "sha256:…", "created_at": "…", "envelope": { "…": "…" }, "provider_compliance": [] },
   "artifact": { "html": "…", "text": "…", "fingerprint": "sha256:…", "compiler_version": "…", "profile_version": "…", "sample": { "html": "…", "text": "…" } }
 }
 ```
@@ -287,7 +287,8 @@ Snapshot result (`campaignbridge-campaign-snapshot-result`):
   "snapshot": {
     "id": "snapshot-8c1d…", "revision": 1, "fingerprint": "sha256:…", "created_at": "2026-09-29T12:01:00Z",
     "envelope": { "subject": "Spring sale", "preview_text": "", "from_name": "Example Shop",
-      "from_email": "news@example.com", "complete": true, "problems": [] }
+      "from_email": "news@example.com", "complete": true, "problems": [] },
+    "provider_compliance": []
   },
   "validation": { "valid": true, "diagnostics": [], "compiler_version": "…", "profile_version": "…", "fingerprint": "sha256:…" }
 }
@@ -296,8 +297,11 @@ Snapshot result (`campaignbridge-campaign-snapshot-result`):
 `snapshot.envelope` is the subject, preview text, and sender frozen with the
 snapshot. `complete` is `false` and `problems` lists codes such as
 `subject_missing` or `sender_email_invalid` when a provider handoff would
-refuse it; local review and HTML-export approval do not require it. It is
-`null` for a snapshot taken before envelopes were frozen.
+refuse it. It is `null` for a snapshot taken before envelopes were frozen.
+`snapshot.provider_compliance` contains structured diagnostics for the frozen
+envelope, required compliance footer, and provider-resolved unsubscribe link.
+They apply when a campaign targets a provider. HTML-export-only approval
+continues to support incomplete envelopes.
 
 Validation result (`campaignbridge-campaign-validation-result`):
 `{ "campaign": …, "validation": { "valid", "diagnostics", "compiler_version", "profile_version", "fingerprint" } }`.
@@ -331,7 +335,8 @@ Preconditions, all checked before any provider call:
   that supports drafts and an audience.
 - The selected snapshot still reproduces its fingerprint. Content comes only
   from that snapshot, never live WordPress content.
-- The snapshot's frozen envelope is complete.
+- The snapshot passes the provider compliance checks (complete envelope, compliance
+  footer with postal address, and provider-resolved unsubscribe link).
 - Every canonical token in the HTML, text, subject, and preview text maps to
   the provider for that audience. First- and last-name tokens need that
   audience's merge fields to have been discovered; refresh them through the
@@ -486,8 +491,8 @@ Preconditions, all checked before any provider call:
 - `scheduled_for` has an explicit offset, falls on the provider's
   scheduling interval (Mailchimp: :00, :15, :30, :45), is at least 10
   minutes ahead, and is within one year. It is stored in UTC.
-- The selected snapshot still reproduces its fingerprint and its envelope
-  is complete and translatable for the audience.
+- The selected snapshot still reproduces its fingerprint, passes provider
+  compliance checks, and its content and envelope are translatable for the audience.
 - No earlier schedule, unschedule, or send attempt for the campaign is
   `pending` or `unknown`.
 - **Separation of duties**, when the site enables it (see
@@ -736,7 +741,11 @@ diagnostics as the requested resource and return them with 200, like
 snapshot, version change, or state change is persisted. `/submit` and
 `/approve` recompile the selected snapshot. If it no longer reproduces its
 stored fingerprint, `/submit` returns `validation_failed` and `/approve` returns
-`approval_not_allowed`.
+`approval_not_allowed`. Provider-targeted `/validation` also reports
+provider compliance errors without changing state. `/approve` returns
+`validation_failed` if the frozen snapshot fails these requirements.
+Provider draft creation and delivery enforce the same rules on historical
+approvals.
 
 ### Error envelope and workflow error mapping
 

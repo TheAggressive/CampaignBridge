@@ -17,9 +17,11 @@ use CampaignBridge\Domain\Campaign\Campaign_Snapshot;
 use CampaignBridge\Domain\Campaign\Campaign_Snapshot_Source;
 use CampaignBridge\Domain\Campaign\Campaign_Source;
 use CampaignBridge\Domain\Campaign\Campaign_State;
+use CampaignBridge\Domain\Campaign\Campaign_Compliance;
 use CampaignBridge\Domain\Campaign\Campaign_State_Machine;
 use CampaignBridge\Domain\Campaign\Campaign_Transaction;
 use CampaignBridge\Domain\Email\Compiled_Artifact;
+use CampaignBridge\Domain\Email\Compile_Result;
 use CampaignBridge\Services\Email\Compiler_Factory;
 
 if ( ! defined( 'ABSPATH' ) ) {
@@ -413,6 +415,11 @@ final class Campaign_Workflow {
 			return $this->failure( Campaign_Workflow_Error::APPROVAL_NOT_ALLOWED, 'Campaign cannot be approved from its current state.', $actor, 'campaign_approve', $campaign_id, $loaded );
 		}
 
+		$problem = null === $loaded->provider() ? null : Campaign_Compliance::problem( $artifact );
+		if ( null !== $problem ) {
+			return $this->failure( Campaign_Workflow_Error::VALIDATION_FAILED, $problem, $actor, 'campaign_approve', $campaign_id, $loaded );
+		}
+
 		return $this->persist_mutation(
 			$actor,
 			'campaign_approve',
@@ -520,11 +527,18 @@ final class Campaign_Workflow {
 		if ( null !== $template_denial ) {
 			return $template_denial;
 		}
-		$input = $this->review_inputs->capture( $loaded, $this->next_revision( $campaign_id ) );
-		if ( null === $input ) {
+		$capture = $this->review_inputs->capture_for_snapshot( $loaded, $this->next_revision( $campaign_id ) );
+		if ( null === $capture ) {
 			return $this->failure( Campaign_Workflow_Error::INVALID_INPUT, 'The campaign template could not be captured.', $actor, $action, $campaign_id, $loaded );
 		}
+		$input    = $capture->review_input();
 		$compiled = Compiler_Factory::create( $input->design() )->compile( $input->blocks(), $input->context() );
+		if ( $audit && null !== $loaded->provider() && $compiled->is_success() ) {
+			$diagnostics = Campaign_Compliance::diagnostics( $input, $capture->envelope() );
+			if ( array() !== $diagnostics ) {
+				$compiled = new Compile_Result( '', '', array_merge( $compiled->diagnostics(), $diagnostics ), array(), '', $compiled->compiler_version(), $compiled->profile_version() );
+			}
+		}
 		if (
 			$audit
 			&& ! $this->audits->add(
