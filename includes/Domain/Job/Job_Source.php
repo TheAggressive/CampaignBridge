@@ -132,7 +132,7 @@ interface Job_Source {
 	/**
 	 * Delete up to `$limit` succeeded jobs last updated before `$before`.
 	 *
-	 * @param string $before The campaign before the change.
+	 * @param string $before UTC cutoff for the last update.
 	 * @param int    $limit  Maximum number of records.
 	 */
 	public function purge_succeeded( string $before, int $limit ): int;

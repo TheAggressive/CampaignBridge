@@ -143,7 +143,7 @@ final class Campaign_Schema_Migration_Test extends Test_Case {
 		global $wpdb;
 		self::assertTrue( Schema_Manager::migrate() );
 		$table = Schema_Manager::table( 'audit_events' );
-		$wpdb->query( "ALTER TABLE {$table} DROP INDEX sequence_number, DROP COLUMN sequence_number" ); // phpcs:ignore WordPress.DB.PreparedSQL.InterpolatedNotPrepared,WordPress.DB.DirectDatabaseQuery.SchemaChange -- Recreates the version-5 shape.
+		$wpdb->query( "ALTER TABLE {$table} DROP INDEX audit_created, DROP INDEX sequence_number, DROP COLUMN sequence_number" ); // phpcs:ignore WordPress.DB.PreparedSQL.InterpolatedNotPrepared,WordPress.DB.DirectDatabaseQuery.SchemaChange -- Recreates the version-5 shape.
 		self::assertNotContains( 'sequence_number', $wpdb->get_col( "DESCRIBE {$table}", 0 ) ); // phpcs:ignore WordPress.DB.PreparedSQL.InterpolatedNotPrepared -- Allowlisted test table.
 		foreach ( array( 'legacy-c', 'legacy-a', 'legacy-b' ) as $id ) {
 			$wpdb->insert(
@@ -288,6 +288,39 @@ final class Campaign_Schema_Migration_Test extends Test_Case {
 		self::assertSame( array( 'legacy-sending' ), array_map( static fn ( $campaign ): string => $campaign->id(), ( new Campaign_Repository() )->watched( array( 'sending' ), 10 ) ) );
 	}
 
+	/** Version 10 gains retention indexes without running cleanup. */
+	public function test_upgrade_from_version_ten_preserves_old_history(): void {
+		global $wpdb;
+		self::assertTrue( Schema_Manager::migrate() );
+		$audits = new \CampaignBridge\Repository\Audit_Event_Repository();
+		$jobs   = new \CampaignBridge\Repository\Job_Repository();
+		$old    = '2024-01-01T00:00:00Z';
+		$event  = \CampaignBridge\Domain\Campaign\Audit_Event::from_array( array(
+			'schema_version' => 1,
+			'id'             => 'legacy-audit',
+			'actor_user_id'  => 7,
+			'action'         => 'campaign_create',
+			'target_type'    => 'campaign',
+			'target_id'      => 'legacy-campaign',
+			'result'         => 'success',
+			'context'        => array( 'version' => 1 ),
+			'created_at'     => $old,
+		) );
+		$job = \CampaignBridge\Domain\Job\Job::create( 'legacy-job', 'fixture', 'site', 'campaigns', array(), 5, $old, $old )->to_array();
+		$job['state'] = 'succeeded';
+		self::assertTrue( $audits->add( $event ) );
+		self::assertTrue( $jobs->add( \CampaignBridge\Domain\Job\Job::from_array( $job ) ) );
+		$wpdb->query( $wpdb->prepare( 'ALTER TABLE %i DROP INDEX audit_created', Schema_Manager::table( 'audit_events' ) ) );
+		$wpdb->query( $wpdb->prepare( 'ALTER TABLE %i DROP INDEX state_updated', Schema_Manager::table( 'jobs' ) ) );
+		Storage::update_option( Schema_Manager::OPTION, 10 );
+
+		self::assertTrue( Schema_Manager::migrate() );
+		self::assertTrue( Schema_Manager::migrate() );
+		self::assertSame( Schema_Manager::SCHEMA_VERSION, Storage::get_option( Schema_Manager::OPTION ) );
+		self::assertSame( $event->to_array(), $audits->get( 'legacy-audit' )?->to_array() );
+		self::assertSame( $job, $jobs->get( 'legacy-job' )?->to_array() );
+	}
+
 	/** Product read paths and identity rules have their documented indexes. */
 	public function test_expected_query_indexes_exist(): void {
 		global $wpdb;
@@ -297,8 +330,8 @@ final class Campaign_Schema_Migration_Test extends Test_Case {
 			'campaign_snapshots' => array( 'PRIMARY', 'campaign_revision' ),
 			'remote_campaigns'   => array( 'PRIMARY', 'provider_remote' ),
 			'delivery_attempts'  => array( 'PRIMARY', 'campaign_idempotency', 'campaign_created' ),
-			'audit_events'       => array( 'PRIMARY', 'target_created', 'sequence_number' ),
-			'jobs'               => array( 'PRIMARY', 'dedupe_key', 'state_run', 'state_lease', 'target' ),
+			'audit_events'       => array( 'PRIMARY', 'target_created', 'sequence_number', 'audit_created' ),
+			'jobs'               => array( 'PRIMARY', 'dedupe_key', 'state_run', 'state_lease', 'target', 'state_updated' ),
 			'locks'              => array( 'PRIMARY', 'expires_at' ),
 			'webhook_receipts'   => array( 'PRIMARY', 'expires_at' ),
 		);

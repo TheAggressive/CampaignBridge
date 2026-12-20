@@ -1,7 +1,7 @@
 <?php // phpcs:disable CampaignBridge.Standard.Sniffs.Database -- Typed port signatures document repository operations; this class is the authorized custom-table boundary.
 // phpcs:disable CampaignBridge.Standard.Sniffs.Database.DatabaseOperation.DirectWpdbManipulation,CampaignBridge.Standard.Sniffs.Database.DirectDatabaseQuery.DirectWpdbPropertyAccess,CampaignBridge.Standard.Sniffs.Database.DirectDatabaseQuery.DirectDatabaseMethod -- Direct access is confined to this repository implementation.
 /**
- * Append-only audit event repository.
+ * Audit event repository with bounded age-based retention.
  *
  * @package CampaignBridge
  */
@@ -111,6 +111,29 @@ final class Audit_Event_Repository implements Audit_Event_Source {
 				$target_id
 			)
 		);
+	}
+
+	/**
+	 * Remove the oldest expired audit events after a manager enables retention.
+	 *
+	 * @param string $before Strict UTC cutoff.
+	 * @param int    $limit  Maximum number of events.
+	 */
+	public function purge_before( string $before, int $limit ): int {
+		if ( ! Schema_Manager::is_current() || $limit < 1 ) {
+			return 0;
+		}
+		global $wpdb;
+		$deleted = $wpdb->query( // phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery,WordPress.DB.DirectDatabaseQuery.NoCaching -- Bounded age-based cleanup of observational history.
+			$wpdb->prepare(
+				'DELETE FROM %i WHERE created_at < %s ORDER BY created_at, sequence_number LIMIT %d',
+				Schema_Manager::table( 'audit_events' ),
+				Database_Values::to_database_time( $before ),
+				$limit
+			)
+		);
+
+		return (int) $deleted;
 	}
 
 	/**
