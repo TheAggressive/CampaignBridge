@@ -351,7 +351,7 @@ manager-only Policies settings). Policies only add refusals:
   configured list with no valid domain allows no test.
 
 Authorization reads the approver from the campaign record, never from the
-audit log, which is observational and may later be subject to retention.
+audit log, which is observational and may expire according to the site's retention policy.
 
 ## Deferred adapters and provider work
 
