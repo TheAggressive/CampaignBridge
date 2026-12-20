@@ -156,9 +156,13 @@ export function CreateCampaignModal({
               'There are no published email templates yet.',
               'campaignbridge'
             )}{' '}
-            <ExternalLink href={config.newTemplateUrl}>
-              {__('Create an email template', 'campaignbridge')}
-            </ExternalLink>
+            {config.canEditTemplates ? (
+              <ExternalLink href={config.newTemplateUrl}>
+                {__('Create an email template', 'campaignbridge')}
+              </ExternalLink>
+            ) : (
+              __('Ask a template author to publish one.', 'campaignbridge')
+            )}
           </Notice>
         )}
         {templates && templates.length > 0 && (

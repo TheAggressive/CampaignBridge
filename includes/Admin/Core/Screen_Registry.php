@@ -233,7 +233,7 @@ class Screen_Registry {
 			esc_attr( $screen_class )
 		);
 		if ( ! empty( $config['product_header'] ) ) {
-			$this->render_product_header( $config );
+			$this->render_product_header( $screen_name, $config );
 		} else {
 			printf(
 				'<h1>%s</h1>',
@@ -274,24 +274,36 @@ class Screen_Registry {
 	}
 
 	/**
-	 * Render the settings-style product header.
+	 * Render the shared product header with capability-aware navigation.
 	 *
-	 * @param array<string, mixed> $config Screen configuration.
+	 * @param string               $screen_name Current screen.
+	 * @param array<string, mixed> $config      Screen configuration.
 	 */
-	private function render_product_header( array $config ): void {
-		$editor_url = \admin_url( 'edit.php?post_type=cb_templates' );
+	private function render_product_header( string $screen_name, array $config ): void {
+		$destinations = array(
+			'campaigns'  => array( __( 'Campaigns', 'campaignbridge' ), 'admin.php?page=campaignbridge-campaigns', \CampaignBridge\Core\Capabilities::CREATE_CAMPAIGNS ),
+			'templates'  => array( __( 'Templates', 'campaignbridge' ), 'edit.php?post_type=cb_templates', \CampaignBridge\Core\Capabilities::EDIT_TEMPLATES ),
+			'settings'   => array( __( 'Settings', 'campaignbridge' ), 'admin.php?page=campaignbridge-settings', \CampaignBridge\Core\Capabilities::MANAGE ),
+			'post-types' => array( __( 'Post types', 'campaignbridge' ), 'admin.php?page=campaignbridge-post-types', \CampaignBridge\Core\Capabilities::MANAGE ),
+			'status'     => array( __( 'Status', 'campaignbridge' ), 'admin.php?page=campaignbridge-status', \CampaignBridge\Core\Capabilities::MANAGE ),
+		);
 		?>
 		<header class="cb-admin-product-header campaignbridge-product-header">
-			<div class="campaignbridge-product-header__identity">
-				<?php // The logo is the visible heading; its alt text keeps the page title for assistive technology. ?>
-				<h1><img src="<?php echo esc_url( \CampaignBridge\Admin\Brand_Assets::url( \CampaignBridge\Admin\Brand_Assets::HEADER_LOGO ) ); ?>" alt="<?php echo esc_attr( $config['page_title'] ); ?>" width="281" height="76"></h1>
+			<div class="campaignbridge-product-header__bar">
+				<img class="campaignbridge-product-header__logo" src="<?php echo esc_url( \CampaignBridge\Admin\Brand_Assets::url( \CampaignBridge\Admin\Brand_Assets::HEADER_LOGO ) ); ?>" alt="CampaignBridge" width="281" height="76">
+				<nav class="campaignbridge-product-header__nav" aria-label="<?php esc_attr_e( 'CampaignBridge navigation', 'campaignbridge' ); ?>">
+					<?php foreach ( $destinations as $destination => $details ) : ?>
+						<?php if ( current_user_can( $details[2] ) ) : ?>
+							<a href="<?php echo esc_url( admin_url( $details[1] ) ); ?>" <?php echo $screen_name === $destination ? 'aria-current="page"' : ''; ?>><?php echo esc_html( $details[0] ); ?></a>
+						<?php endif; ?>
+					<?php endforeach; ?>
+				</nav>
+			</div>
+			<div class="campaignbridge-product-header__heading">
+				<h1><?php echo esc_html( $config['page_title'] ); ?></h1>
 				<?php if ( ! empty( $config['description'] ) ) : ?>
 					<p><?php echo esc_html( $config['description'] ); ?></p>
 				<?php endif; ?>
-			</div>
-			<div class="campaignbridge-product-header__actions">
-				<span class="campaignbridge-version">v<?php echo esc_html( \CampaignBridge_Plugin::VERSION ); ?></span>
-				<a class="button button-primary" href="<?php echo esc_url( $editor_url ); ?>"><?php esc_html_e( 'Manage Templates', 'campaignbridge' ); ?><span class="dashicons dashicons-external"></span></a>
 			</div>
 		</header>
 		<?php
@@ -361,7 +373,7 @@ class Screen_Registry {
 		}
 
 		$active_tab = $this->determine_active_tab( $tabs );
-		$this->render_tab_navigation( $tabs, $active_tab, ! empty( $config['show_journey'] ) );
+		$this->render_tab_navigation( $tabs, $active_tab );
 		$this->render_active_tab_content( $tabs, $active_tab, $screen_name, $controller, $config );
 	}
 
@@ -417,11 +429,10 @@ class Screen_Registry {
 	 *
 	 * @param array<string, mixed> $tabs Available tabs.
 	 * @param string               $active_tab   The active tab slug.
-	 * @param bool                 $show_journey Whether to show the product workflow.
 	 * @return void
 	 */
-	private function render_tab_navigation( array $tabs, string $active_tab, bool $show_journey = false ): void {
-		echo '<div class="campaignbridge-tab-bar"><nav class="nav-tab-wrapper wp-clearfix">';
+	private function render_tab_navigation( array $tabs, string $active_tab ): void {
+		printf( '<div class="campaignbridge-tab-bar"><nav class="nav-tab-wrapper wp-clearfix" aria-label="%s">', esc_attr__( 'Settings sections', 'campaignbridge' ) );
 
 		foreach ( $tabs as $tab_slug => $tab_info ) {
 			$active_class = $active_tab === $tab_slug ? ' nav-tab-active' : '';
@@ -431,19 +442,16 @@ class Screen_Registry {
 			$title_attr = isset( $tab_info['description'] ) ? ' title="' . esc_attr( $tab_info['description'] ) . '"' : '';
 
 			printf(
-				'<a href="%s" class="nav-tab%s"%s>%s</a>',
+				'<a href="%s" class="nav-tab%s"%s%s>%s</a>',
 				esc_url( $url ),
 				esc_attr( $active_class ),
+				$active_tab === $tab_slug ? ' aria-current="page"' : '',
 				esc_attr( $title_attr ),
 				esc_html( $tab_info['title'] )
 			);
 		}
 
-		echo '</nav>';
-		if ( $show_journey ) {
-			echo '<p class="campaignbridge-journey" aria-label="CampaignBridge workflow">Build <span>•</span> Brand <span>•</span> Send <span>•</span> Grow</p>';
-		}
-		echo '</div>';
+		echo '</nav></div>';
 	}
 
 	/**

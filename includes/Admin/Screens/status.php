@@ -66,7 +66,7 @@ if ( $screen ) {
 				if ( ! is_array( $campaignbridge_check ) || 'good' === ( $campaignbridge_check['status'] ?? '' ) ) {
 					continue; }
 				?>
-				<div class="notice <?php echo esc_attr( 'critical' === ( $campaignbridge_check['status'] ?? '' ) ? 'notice-error' : 'notice-warning' ); ?> inline">
+				<div class="cb-admin-notice <?php echo esc_attr( 'critical' === ( $campaignbridge_check['status'] ?? '' ) ? 'cb-admin-notice--error' : 'cb-admin-notice--warning' ); ?>">
 					<p><strong><?php echo esc_html( (string) ( $campaignbridge_check['label'] ?? '' ) ); ?></strong></p>
 					<?php echo wp_kses_post( (string) ( $campaignbridge_check['description'] ?? '' ) ); ?>
 					<?php echo wp_kses_post( (string) ( $campaignbridge_check['actions'] ?? '' ) ); ?>

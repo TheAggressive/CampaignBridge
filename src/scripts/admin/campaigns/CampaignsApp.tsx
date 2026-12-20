@@ -13,13 +13,14 @@ import {
   useRef,
   useState,
 } from '@wordpress/element';
-import { __, sprintf } from '@wordpress/i18n';
+import { __, _n, sprintf } from '@wordpress/i18n';
 import { requestErrorMessage } from '../brand-kit/errors';
 import {
   archiveCampaign,
   duplicateCampaign,
   listCampaigns,
   listTemplates,
+  lookupAudiences,
   newIdempotencyKey,
   withQuery,
 } from './api';
@@ -69,6 +70,9 @@ export function CampaignsApp({
     new Map()
   );
   const [owners, setOwners] = useState<Owner[]>([]);
+  const [audienceNames, setAudienceNames] = useState<
+    Record<string, Record<string, string>>
+  >({});
   const request = useRef(0);
 
   const labels = useMemo(stateLabels, []);
@@ -126,6 +130,30 @@ export function CampaignsApp({
       .then(setOwners)
       .catch(() => setOwners([]));
   }, [config.canManageAll]);
+
+  useEffect(() => {
+    let cancelled = false;
+    Promise.all(
+      config.providers
+        .filter(provider => provider.connected)
+        .map(async provider => {
+          try {
+            const { items } = await lookupAudiences(provider.slug, false);
+            return [
+              provider.slug,
+              Object.fromEntries(items.map(item => [item.id, item.name])),
+            ] as const;
+          } catch {
+            return [provider.slug, {}] as const;
+          }
+        })
+    ).then(entries => {
+      if (!cancelled) setAudienceNames(Object.fromEntries(entries));
+    });
+    return () => {
+      cancelled = true;
+    };
+  }, [config.providers]);
 
   const fields = useMemo<Field<Campaign>[]>(() => {
     const list: Field<Campaign>[] = [
@@ -190,7 +218,23 @@ export function CampaignsApp({
         label: __('Audience', 'campaignbridge'),
         enableSorting: false,
         getValue: ({ item }) => item.audience_reference ?? '',
-        render: ({ item }) => item.audience_reference ?? '—',
+        render: ({ item }) => {
+          const reference = item.audience_reference;
+          const name =
+            item.provider && reference
+              ? audienceNames[item.provider]?.[reference]
+              : undefined;
+          return name && name !== reference ? (
+            <span>
+              {name}
+              <small className='campaignbridge-campaigns__audience-id'>
+                {reference}
+              </small>
+            </span>
+          ) : (
+            (reference ?? '—')
+          );
+        },
       },
       {
         id: 'updated',
@@ -220,6 +264,7 @@ export function CampaignsApp({
 
     return list;
   }, [
+    audienceNames,
     config.canManageAll,
     config.providers,
     config.screenUrl,
@@ -293,15 +338,29 @@ export function CampaignsApp({
 
   return (
     <div className='campaignbridge-campaigns__app'>
-      <OnboardingChecklist
-        initial={config.onboarding}
-        onCreateCampaign={() => setCreating(true)}
-      />
       <div className='campaignbridge-campaigns__toolbar'>
+        <span className='campaignbridge-campaigns__total'>
+          {collection &&
+            !loading &&
+            sprintf(
+              /* translators: %d: number of matching campaigns. */
+              _n(
+                '%d campaign',
+                '%d campaigns',
+                collection.pagination.total,
+                'campaignbridge'
+              ),
+              collection.pagination.total
+            )}
+        </span>
         <Button variant='primary' onClick={() => setCreating(true)}>
           {__('New campaign', 'campaignbridge')}
         </Button>
       </div>
+      <OnboardingChecklist
+        initial={config.onboarding}
+        onCreateCampaign={() => setCreating(true)}
+      />
 
       <div aria-live='polite'>
         {notice && (
@@ -319,35 +378,37 @@ export function CampaignsApp({
         </Notice>
       )}
 
-      <DataViews<Campaign>
-        data={collection?.items ?? []}
-        fields={fields}
-        view={view}
-        onChangeView={setView}
-        search={false}
-        actions={actions}
-        isLoading={loading}
-        defaultLayouts={DEFAULT_LAYOUTS}
-        paginationInfo={{
-          totalItems: collection?.pagination.total ?? 0,
-          totalPages: collection?.pagination.total_pages ?? 0,
-        }}
-        getItemId={item => item.id}
-        empty={
-          <div className='campaignbridge-campaigns__empty'>
-            <p>
-              {view.filters?.length
-                ? __('No campaigns match these filters.', 'campaignbridge')
-                : __('No campaigns yet.', 'campaignbridge')}
-            </p>
-            {!view.filters?.length && (
-              <Button variant='secondary' onClick={() => setCreating(true)}>
-                {__('Create your first campaign', 'campaignbridge')}
-              </Button>
-            )}
-          </div>
-        }
-      />
+      <div className='cb-admin-card campaignbridge-campaigns__list'>
+        <DataViews<Campaign>
+          data={collection?.items ?? []}
+          fields={fields}
+          view={view}
+          onChangeView={setView}
+          search={false}
+          actions={actions}
+          isLoading={loading}
+          defaultLayouts={DEFAULT_LAYOUTS}
+          paginationInfo={{
+            totalItems: collection?.pagination.total ?? 0,
+            totalPages: collection?.pagination.total_pages ?? 0,
+          }}
+          getItemId={item => item.id}
+          empty={
+            <div className='campaignbridge-campaigns__empty'>
+              <p>
+                {view.filters?.length
+                  ? __('No campaigns match these filters.', 'campaignbridge')
+                  : __('No campaigns yet.', 'campaignbridge')}
+              </p>
+              {!view.filters?.length && (
+                <Button variant='secondary' onClick={() => setCreating(true)}>
+                  {__('Create your first campaign', 'campaignbridge')}
+                </Button>
+              )}
+            </div>
+          }
+        />
+      </div>
 
       {creating && (
         <CreateCampaignModal

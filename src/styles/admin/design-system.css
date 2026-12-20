@@ -6,18 +6,124 @@
  */
 
 .cb-admin-screen {
-  --cb-admin-primary: var(--brand-primary, #0867e8);
-  --cb-admin-primary-hover: var(--brand-primary-hover, #0759c7);
+  --cb-admin-primary: #1759bd;
+  --cb-admin-primary-hover: #134a9e;
+  --wp-admin-theme-color: var(--cb-admin-primary);
+  --wp-admin-theme-color-darker-10: var(--cb-admin-primary-hover);
+  --wp-admin-theme-color-darker-20: #103e85;
+  --wp-components-color-accent: var(--cb-admin-primary);
+  --wp-components-color-accent-darker-10: var(--cb-admin-primary-hover);
+  --wp-components-color-accent-darker-20: var(--wp-admin-theme-color-darker-20);
   --cb-admin-ink: var(--color-foreground, #101828);
   --cb-admin-muted: var(--color-muted-foreground, #58677e);
   --cb-admin-border: var(--color-border, #dce3ec);
   --cb-admin-surface: var(--color-background, #fff);
   --cb-admin-radius: var(--border-radius-lg, 8px);
   color: var(--cb-admin-ink);
+  max-width: 1680px;
+  margin: 20px 20px 24px 0;
+  font-size: 14px;
+  line-height: 1.5;
+}
+
+.cb-admin-screen :is(input, textarea)::placeholder {
+  color: var(--cb-admin-muted);
+  opacity: 1;
 }
 
 .cb-admin-product-header {
-  border-bottom: 0;
+  margin-bottom: 20px;
+}
+
+.campaignbridge-product-header__bar {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12px 32px;
+  align-items: center;
+  justify-content: space-between;
+  border-bottom: 1px solid var(--cb-admin-border);
+  padding: 0 0 12px;
+}
+
+.campaignbridge-product-header__logo {
+  /* The supplied logotype has transparent canvas around its artwork. */
+  --cb-logo-height: 56px;
+  display: block;
+  width: auto;
+  height: var(--cb-logo-height);
+  margin: calc(var(--cb-logo-height) * -0.2393) 0
+    calc(var(--cb-logo-height) * -0.2394) calc(var(--cb-logo-height) * -0.3277);
+}
+
+.campaignbridge-product-header__nav {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+  align-items: center;
+
+  a {
+    display: inline-flex;
+    align-items: center;
+    min-height: 36px;
+    padding: 0 12px;
+    color: var(--cb-admin-muted);
+    border-radius: 6px;
+    text-decoration: none;
+    font-weight: 500;
+  }
+
+  a:hover {
+    background: #e8eef5;
+    color: var(--cb-admin-ink);
+  }
+
+  a[aria-current='page'] {
+    background: #dceafb;
+    color: #164f9e;
+    font-weight: 600;
+  }
+}
+
+.campaignbridge-product-header__heading {
+  padding-top: 22px;
+
+  h1 {
+    margin: 0;
+    padding: 0;
+    color: var(--cb-admin-ink);
+    font-size: 28px;
+    line-height: 1.3;
+    font-weight: 650;
+    letter-spacing: -0.025em;
+  }
+
+  p {
+    margin: 5px 0 0;
+    color: var(--cb-admin-muted);
+    font-size: 14px;
+  }
+}
+
+@media (max-width: 782px) {
+  .cb-admin-screen {
+    margin-right: 10px;
+  }
+
+  .campaignbridge-product-header__bar {
+    align-items: flex-start;
+  }
+
+  .campaignbridge-product-header__nav {
+    width: 100%;
+  }
+
+  .campaignbridge-product-header__nav a {
+    padding-inline: 10px;
+  }
+
+  .campaignbridge-product-header__heading h1 {
+    font-size: 25px;
+  }
 }
 
 .cb-admin-card {
@@ -31,7 +137,28 @@
   display: flex;
   align-items: flex-start;
   gap: var(--spacing-md, 12px);
-  padding: var(--spacing-lg, 16px);
+  padding: 18px 20px 14px;
+
+  h2,
+  h3 {
+    margin: 0;
+    font-size: 16px;
+    line-height: 1.4;
+    font-weight: 600;
+  }
+
+  p {
+    margin: 4px 0 0;
+    color: var(--cb-admin-muted);
+    font-size: 13px;
+    line-height: 1.5;
+  }
+
+  > .dashicons {
+    color: var(--cb-admin-primary);
+    flex-shrink: 0;
+    margin-top: 1px;
+  }
 }
 
 .cb-admin-card__footer {
@@ -127,6 +254,7 @@ a.cb-admin-action-row:focus-visible .cb-admin-icon-disc {
   ) {
   box-sizing: border-box;
   border-radius: var(--border-radius-md, 6px);
+  font-size: 14px;
 }
 
 .cb-admin-screen

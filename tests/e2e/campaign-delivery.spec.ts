@@ -125,6 +125,21 @@ test('operators hand off, test, schedule, and send without duplicate delivery', 
   try {
     await page.goto(`${CAMPAIGNS_PATH}&campaign=${id}`);
     const delivery = page.locator('.campaignbridge-campaigns__delivery');
+    const review = page.locator('.campaignbridge-campaigns__review');
+    await page.setViewportSize({ width: 1440, height: 1000 });
+    await expect(delivery).toBeVisible();
+    const desktopReview = await review.boundingBox();
+    const desktopDelivery = await delivery.boundingBox();
+    expect(desktopDelivery!.x).toBeGreaterThanOrEqual(
+      desktopReview!.x + desktopReview!.width
+    );
+    expect(Math.abs(desktopDelivery!.y - desktopReview!.y)).toBeLessThan(2);
+    await page.setViewportSize({ width: 768, height: 900 });
+    const jump = page.getByRole('link', { name: 'Jump to delivery' });
+    await expect(jump).toBeVisible();
+    await jump.click();
+    await expect(delivery).toBeInViewport();
+    await page.setViewportSize({ width: 1440, height: 1000 });
 
     await delivery
       .getByRole('button', { name: 'Create Mailchimp draft' })
@@ -133,6 +148,21 @@ test('operators hand off, test, schedule, and send without duplicate delivery', 
       delivery.getByText('The Mailchimp draft is ready.')
     ).toBeVisible();
     await expect(delivery.getByText(/e2e\w+ \(draft\)/)).toBeVisible();
+    await page.setViewportSize({ width: 390, height: 844 });
+    const screen = page.locator('.campaignbridge-screen');
+    await expect(
+      page.getByRole('region', { name: 'Delivery attempts' })
+    ).toBeVisible();
+    expect(
+      await screen.evaluate(
+        element => element.scrollWidth <= element.clientWidth + 2
+      )
+    ).toBe(true);
+    const previewFrame = page.locator('iframe[title="Reviewed email preview"]');
+    expect((await previewFrame.boundingBox())!.width).toBeGreaterThanOrEqual(
+      680
+    );
+    await page.setViewportSize({ width: 1440, height: 1000 });
 
     await delivery.getByRole('button', { name: 'Send a test' }).click();
     const testDialog = page.getByRole('dialog', { name: 'Send a test' });
@@ -199,7 +229,7 @@ test('operators hand off, test, schedule, and send without duplicate delivery', 
       const warning = 'Campaigns need reconciliation or operator action';
       await diagnostics.goto('/wp-admin/admin.php?page=campaignbridge-status');
       const statusWarning = diagnostics
-        .locator('.notice-warning')
+        .locator('.cb-admin-notice--warning')
         .filter({ hasText: warning });
       await expect(statusWarning).toBeVisible();
       await expect(statusWarning).toContainText(

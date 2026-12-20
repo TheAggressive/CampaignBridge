@@ -181,6 +181,7 @@ export interface ProviderOption {
 export interface CampaignsConfig {
   currentUserId: number;
   canManageAll: boolean;
+  canEditTemplates: boolean;
   templatesRestBase: string;
   newTemplateUrl: string;
   editTemplateUrl: string;

@@ -31,6 +31,7 @@ if ( $screen ) {
 		array(
 			'currentUserId'     => get_current_user_id(),
 			'canManageAll'      => current_user_can( Capabilities::MANAGE ),
+			'canEditTemplates'  => current_user_can( Capabilities::EDIT_TEMPLATES ),
 			'templatesRestBase' => $campaignbridge_template_type && $campaignbridge_template_type->rest_base ? $campaignbridge_template_type->rest_base : Post_Type_Email_Template::POST_TYPE,
 			'newTemplateUrl'    => admin_url( 'post-new.php?post_type=' . Post_Type_Email_Template::POST_TYPE ),
 			'editTemplateUrl'   => admin_url( 'post.php?action=edit&post=' ),

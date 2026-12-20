@@ -73,7 +73,12 @@ export function ReviewPreview({
           />
         )}
       </div>
-      <div className='campaignbridge-campaigns__preview-stage'>
+      <div
+        className='campaignbridge-campaigns__preview-stage'
+        role='region'
+        aria-label={__('Email preview canvas', 'campaignbridge')}
+        tabIndex={0}
+      >
         <iframe
           ref={frame}
           title={__('Reviewed email preview', 'campaignbridge')}

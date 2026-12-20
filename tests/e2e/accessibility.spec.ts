@@ -178,4 +178,63 @@ test.describe('CampaignBridge accessibility (WCAG 2.1 AA)', () => {
       )}`
     ).toHaveLength(0);
   });
+
+  test('admin screens share accessible navigation and fit a narrow viewport', async ({
+    page,
+  }) => {
+    await page.setViewportSize({ width: 768, height: 900 });
+    const settings = '/wp-admin/admin.php?page=campaignbridge-settings';
+    for (const [path, destination] of [
+      [settings, 'Settings'],
+      [`${settings}&tab=brand`, 'Settings'],
+      [`${settings}&tab=providers`, 'Settings'],
+      [`${settings}&tab=policies`, 'Settings'],
+      ['/wp-admin/admin.php?page=campaignbridge-post-types', 'Post types'],
+      ['/wp-admin/admin.php?page=campaignbridge-status', 'Status'],
+      ['/wp-admin/admin.php?page=campaignbridge-campaigns', 'Campaigns'],
+    ]) {
+      await page.goto(path);
+      const screen = page.locator('.campaignbridge-screen');
+      await expect(screen.locator('h1')).toHaveText(destination);
+      const navigation = screen.getByRole('navigation', {
+        name: 'CampaignBridge navigation',
+      });
+      await expect(
+        navigation.getByRole('link', { name: destination, exact: true })
+      ).toHaveAttribute('aria-current', 'page');
+      await expect(screen).toBeVisible();
+      if (destination === 'Campaigns') {
+        await expect(
+          screen.getByRole('button', { name: 'New campaign' })
+        ).toBeVisible();
+      }
+      // Tables can scroll inside their cards. The product screen should not overflow the viewport.
+      expect(
+        await screen.evaluate(
+          element => element.scrollWidth <= element.clientWidth + 2
+        ),
+        path
+      ).toBe(true);
+      await page.setViewportSize({ width: 390, height: 844 });
+      expect(
+        await screen.evaluate(
+          element => element.scrollWidth <= element.clientWidth + 2
+        ),
+        `${path} on a phone`
+      ).toBe(true);
+      await page.setViewportSize({ width: 768, height: 900 });
+      if (
+        path.endsWith('policies') ||
+        destination === 'Status' ||
+        destination === 'Post types'
+      ) {
+        const results = await new AxeBuilder({ page })
+          .include('.campaignbridge-screen')
+          .withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa'])
+          .analyze();
+        const blocking = blockingViolations(results);
+        expect(blocking, formatViolations(blocking)).toHaveLength(0);
+      }
+    }
+  });
 });
