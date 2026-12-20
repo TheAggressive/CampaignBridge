@@ -11,6 +11,7 @@ namespace CampaignBridge\REST;
 
 use CampaignBridge\Core\Campaign_Authorizer;
 use CampaignBridge\Domain\Campaign\Campaign;
+use CampaignBridge\Domain\Campaign\Campaign_Compliance;
 use CampaignBridge\Domain\Campaign\Campaign_State;
 use CampaignBridge\Services\Campaign\Campaign_Report_Factory;
 use CampaignBridge\Services\Campaign\Delivery_Policy_Reader;
@@ -68,11 +69,15 @@ final class Campaign_Rest_Resource {
 	 */
 	public static function snapshot( Campaign_Snapshot $snapshot ): array {
 		return array(
-			'id'          => $snapshot->id(),
-			'revision'    => $snapshot->revision(),
-			'fingerprint' => $snapshot->artifact()->fingerprint(),
-			'created_at'  => $snapshot->created_at(),
-			'envelope'    => self::envelope( $snapshot ),
+			'id'                  => $snapshot->id(),
+			'revision'            => $snapshot->revision(),
+			'fingerprint'         => $snapshot->artifact()->fingerprint(),
+			'created_at'          => $snapshot->created_at(),
+			'envelope'            => self::envelope( $snapshot ),
+			'provider_compliance' => array_map(
+				static fn ( $diagnostic ): array => $diagnostic->to_array(),
+				Campaign_Compliance::diagnostics( $snapshot->review_input(), $snapshot->envelope() )
+			),
 		);
 	}
 

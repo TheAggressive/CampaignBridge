@@ -627,6 +627,9 @@ final class Campaign_Scheduler_Test extends Test_Case {
 
 		$incomplete = $this->provider_draft_campaign( array( 'campaignbridge_subject' => 'Spring sale' ) );
 		self::assertSame( Campaign_Workflow_Error::VALIDATION_FAILED, $schedule( $this->sender, self::SEND_AT, self::AUDIENCE, $incomplete->version(), $incomplete->id() ), 'An incomplete envelope cannot reach the audience.' );
+		self::assertSame( Campaign_Workflow_Error::VALIDATION_FAILED, $this->scheduler->send( $this->sender, $incomplete->id(), $incomplete->version(), self::AUDIENCE, 'legacy-send', self::settings() )->error()?->code() );
+		self::assertSame( array(), $this->delivery_attempts( $incomplete->id() ) );
+		self::assertSame( array( 0, 0 ), array( $this->drafts->syncs, $this->drafts->inspections ) );
 
 		self::assertSame( array(), $this->gateway->calls );
 		self::assertSame( array(), $this->delivery_attempts( $campaign->id() ) );
@@ -660,7 +663,7 @@ final class Campaign_Scheduler_Test extends Test_Case {
 				'post_type'    => Post_Type_Email_Template::POST_TYPE,
 				'post_status'  => 'publish',
 				'post_title'   => 'Scheduler template',
-				'post_content' => '<!-- wp:campaignbridge/container --><!-- wp:campaignbridge/section --><!-- wp:paragraph --><p>Hello {{cb:subscriber.first_name}}, <a href="{{cb:campaign.unsubscribe_url}}">unsubscribe</a></p><!-- /wp:paragraph --><!-- /wp:campaignbridge/section --><!-- /wp:campaignbridge/container -->',
+				'post_content' => '<!-- wp:campaignbridge/container --><!-- wp:campaignbridge/section --><!-- wp:paragraph --><p>Hello {{cb:subscriber.first_name}}, <a href="{{cb:campaign.unsubscribe_url}}">unsubscribe</a></p><!-- /wp:paragraph --><!-- /wp:campaignbridge/section --><!-- wp:campaignbridge/compliance-footer {"businessName":"Example Shop","address":"123 Example Street, Phoenix, AZ 85001"} /--><!-- /wp:campaignbridge/container -->',
 			)
 		);
 		$this->template_ids[] = $template;
@@ -677,6 +680,14 @@ final class Campaign_Scheduler_Test extends Test_Case {
 		self::assertNotNull( $created );
 		self::assertTrue( $this->workflow->snapshot( $this->sender, $created->id(), 1 )->is_success() );
 		self::assertTrue( $this->workflow->submit_for_review( $this->sender, $created->id(), 2 )->is_success() );
+		if ( null !== $meta && ! isset( $meta['campaignbridge_sender_email'] ) ) {
+			// Simulate an incomplete envelope approved before these controls were enforced.
+			$reviewed = $this->campaigns->get( $created->id() );
+			self::assertNotNull( $reviewed );
+			$approved = $reviewed->approve_by( 7, $this->clock->now() );
+			self::assertTrue( $this->campaigns->compare_and_swap( $approved, 3 ) );
+			return $approved;
+		}
 		$approved = $this->workflow->approve( $this->sender, $created->id(), 3 )->campaign();
 		self::assertSame( 'approved', $approved?->state() );
 

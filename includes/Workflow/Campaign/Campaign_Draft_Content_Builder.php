@@ -9,6 +9,7 @@ declare(strict_types=1);
 
 namespace CampaignBridge\Workflow\Campaign;
 
+use CampaignBridge\Domain\Campaign\Campaign_Compliance;
 use CampaignBridge\Domain\Campaign\Campaign_Snapshot;
 use CampaignBridge\Domain\Email\Token\Token_Parser;
 use CampaignBridge\Domain\Email\Token\Token_Registry;
@@ -61,12 +62,9 @@ final class Campaign_Draft_Content_Builder {
 	 */
 	public function build( Campaign_Snapshot $snapshot, string $audience, array $settings, string $correlation_id ): Draft_Content|Campaign_Workflow_Error {
 		$envelope = $snapshot->envelope();
-		$problems = null === $envelope ? array( 'envelope_missing' ) : $envelope->problems();
-		if ( null === $envelope || array() !== $problems ) {
-			return new Campaign_Workflow_Error(
-				Campaign_Workflow_Error::VALIDATION_FAILED,
-				'The approved envelope is incomplete (' . implode( ', ', $problems ) . '). Update the template, snapshot, and approve again.'
-			);
+		$problem  = Campaign_Compliance::problem( $snapshot );
+		if ( null === $envelope || null !== $problem ) {
+			return new Campaign_Workflow_Error( Campaign_Workflow_Error::VALIDATION_FAILED, $problem ?? 'The approved envelope is missing.' );
 		}
 
 		$registry = Token_Registry::default();

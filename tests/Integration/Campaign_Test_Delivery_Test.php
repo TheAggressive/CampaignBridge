@@ -183,7 +183,7 @@ final class Campaign_Test_Delivery_Test extends Test_Case {
 				'post_type'    => Post_Type_Email_Template::POST_TYPE,
 				'post_status'  => 'publish',
 				'post_title'   => 'Test delivery template',
-				'post_content' => '<!-- wp:campaignbridge/container --><!-- wp:campaignbridge/section --><!-- wp:paragraph --><p>Hello {{cb:subscriber.first_name}}, <a href="{{cb:campaign.unsubscribe_url}}">unsubscribe</a></p><!-- /wp:paragraph --><!-- /wp:campaignbridge/section --><!-- /wp:campaignbridge/container -->',
+				'post_content' => '<!-- wp:campaignbridge/container --><!-- wp:campaignbridge/section --><!-- wp:paragraph --><p>Hello {{cb:subscriber.first_name}}, <a href="{{cb:campaign.unsubscribe_url}}">unsubscribe</a></p><!-- /wp:paragraph --><!-- /wp:campaignbridge/section --><!-- wp:campaignbridge/compliance-footer {"businessName":"Example Shop","address":"123 Example Street, Phoenix, AZ 85001"} /--><!-- /wp:campaignbridge/container -->',
 			)
 		);
 		update_post_meta( $this->template_id, 'campaignbridge_subject', 'Spring sale' );
@@ -372,6 +372,16 @@ final class Campaign_Test_Delivery_Test extends Test_Case {
 		self::assertSame( Campaign_Test_Delivery::QUOTA, $this->gateway->sends, 'A released key never sends later.' );
 	}
 
+	public function test_legacy_provider_draft_without_footer_cannot_send_a_test(): void {
+		wp_update_post( array( 'ID' => $this->template_id, 'post_content' => '<!-- wp:campaignbridge/container /-->' ) );
+		$campaign = $this->provider_draft_campaign( legacy: true );
+		$result   = $this->delivery->send_test( $this->tester, $campaign->id(), array( 'qa@example.com' ), 'html', 'legacy-test', self::settings() );
+		self::assertSame( Campaign_Workflow_Error::VALIDATION_FAILED, $result->error()?->code() );
+		self::assertSame( 0, $this->gateway->sends );
+		self::assertSame( array(), $this->attempts->for_campaign( $campaign->id() ) );
+		self::assertSame( array( 0, 0 ), array( $this->drafts->syncs, $this->drafts->inspections ) );
+	}
+
 	public function test_preconditions_are_checked_before_any_provider_call(): void {
 		$campaign = $this->provider_draft_campaign();
 
@@ -400,11 +410,19 @@ final class Campaign_Test_Delivery_Test extends Test_Case {
 		$this->assert_no_recipient_is_stored( array( 'qa@example.com', 'not-an-address', 'f@example.com' ) );
 	}
 
-	private function approved_campaign( ?string $provider = 'mailchimp', ?string $audience = self::AUDIENCE ): Campaign {
+	private function approved_campaign( ?string $provider = 'mailchimp', ?string $audience = self::AUDIENCE, bool $legacy = false ): Campaign {
 		$created = $this->workflow->create( $this->tester, 7, $this->template_id, $provider, $audience )->campaign();
 		self::assertNotNull( $created );
 		self::assertTrue( $this->workflow->snapshot( $this->tester, $created->id(), 1 )->is_success() );
 		self::assertTrue( $this->workflow->submit_for_review( $this->tester, $created->id(), 2 )->is_success() );
+		if ( $legacy ) {
+			// Historical approval predates required provider controls.
+			$reviewed = $this->campaigns->get( $created->id() );
+			self::assertNotNull( $reviewed );
+			$approved = $reviewed->approve_by( 7, $this->clock->now() );
+			self::assertTrue( $this->campaigns->compare_and_swap( $approved, 3 ) );
+			return $approved;
+		}
 		$approved = $this->workflow->approve( $this->tester, $created->id(), 3 )->campaign();
 		self::assertSame( 'approved', $approved?->state() );
 
@@ -412,8 +430,8 @@ final class Campaign_Test_Delivery_Test extends Test_Case {
 	}
 
 	/** An approved campaign whose confirmed remote draft is `mc0001`, as the draft handoff leaves it. */
-	private function provider_draft_campaign(): Campaign {
-		$approved = $this->approved_campaign();
+	private function provider_draft_campaign( bool $legacy = false ): Campaign {
+		$approved = $this->approved_campaign( legacy: $legacy );
 		$draft    = $approved->transition_to( Campaign_State::PROVIDER_DRAFT, $this->clock->now() );
 		self::assertTrue( $this->campaigns->compare_and_swap( $draft, $approved->version() ) );
 		self::assertTrue(
