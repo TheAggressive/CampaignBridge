@@ -107,8 +107,19 @@ incomplete provider draft, correct the template, duplicate the campaign, and
 review the new snapshot. Retire the old unsent draft through the provider.
 Reconciliation and unscheduling remain available for existing remote campaigns.
 These checks establish the presence of required authored controls. Actual
-postal address accuracy, verified sender identity, and recipient permission
-remain operational responsibilities.
+postal address accuracy and verified sender identity remain operational
+responsibilities.
+
+A manager must confirm permission for the exact provider audience through
+**Settings → Policies → Audience permission** before approval or new provider
+draft, test, schedule, or send requests. The declaration is bound to the
+stored encrypted connection. Replacing or re-encrypting credentials, changing
+WordPress authentication salts, or removing an audience from the policy
+requires renewed confirmation. Historical approvals are subject to this
+live policy. Reconciliation, idempotent replays, and unscheduling can still
+proceed. A revoked declaration does not cancel a schedule already accepted
+by the provider. Subscriber permission and suppression evidence remain in
+Mailchimp ([Mailchimp permission guidance](https://mailchimp.com/help/the-importance-of-permission/)).
 
 ## Concurrency and results
 

@@ -9,6 +9,8 @@ declare(strict_types=1);
 
 namespace CampaignBridge\Workflow\Campaign;
 
+use CampaignBridge\Domain\Campaign\Audience_Consent_Source;
+
 use CampaignBridge\Workflow\Lock\Lock_Manager;
 use CampaignBridge\Domain\Campaign\Audit_Context;
 use CampaignBridge\Domain\Campaign\Audit_Event;
@@ -85,6 +87,7 @@ final class Campaign_Draft_Handoff {
 	 * @param Provider_Capabilities            $capabilities What the provider supports.
 	 * @param Provider_Token_Mapper            $tokens       Personalization token mapper.
 	 * @param Provider_Discovery_Service       $discovery    Provider discovery service.
+	 * @param Audience_Consent_Source          $consent      Audience permission policy.
 	 * @param Lock_Manager|null                $locks        Lock manager; null runs without locking.
 	 */
 	public function __construct(
@@ -100,6 +103,7 @@ final class Campaign_Draft_Handoff {
 		private readonly Provider_Capabilities $capabilities,
 		private readonly Provider_Token_Mapper $tokens,
 		private readonly Provider_Discovery_Service $discovery,
+		private readonly Audience_Consent_Source $consent,
 		private readonly ?Lock_Manager $locks = null
 	) {}
 
@@ -212,7 +216,7 @@ final class Campaign_Draft_Handoff {
 
 		return $snapshot instanceof Campaign_Workflow_Error
 			? $snapshot
-			: ( new Campaign_Draft_Content_Builder( $this->tokens, $this->discovery ) )->build( $snapshot, $audience, $settings, $correlation_id );
+			: ( new Campaign_Draft_Content_Builder( $this->tokens, $this->discovery, $this->consent ) )->build( $this->gateway->slug(), $snapshot, $audience, $settings, $correlation_id );
 	}
 
 	/**

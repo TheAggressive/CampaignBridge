@@ -532,7 +532,8 @@ final class Campaign_Workflow_Test extends Test_Case {
 			$template_authority ?? new Workflow_Test_Template_Authority( array( $this->template_id ) ),
 			new Database_Transaction(),
 			new Workflow_Test_Ids(),
-			new Workflow_Test_Clock()
+			new Workflow_Test_Clock(),
+			$this->createConfiguredMock( \CampaignBridge\Domain\Campaign\Audience_Consent_Source::class, array( 'permits' => true ) )
 		);
 	}
 

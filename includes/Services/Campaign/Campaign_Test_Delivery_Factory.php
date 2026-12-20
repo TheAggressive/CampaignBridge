@@ -56,6 +56,7 @@ final class Campaign_Test_Delivery_Factory {
 			new Mailchimp_Token_Mapper(),
 			$discovery,
 			new Delivery_Policy_Repository(),
+			new Audience_Consent_Policy(),
 			Lock_Factory::manager()
 		);
 	}

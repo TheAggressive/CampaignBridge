@@ -129,6 +129,8 @@ final class Background_Reconciliation_Test extends Test_Case {
 		$this->admin_id = $this->create_test_user( array( 'role' => 'administrator' ) );
 		wp_set_current_user( $this->admin_id );
 		( new Provider_Connection_Repository() )->save( Provider_Connection::create( 'mailchimp', Encryption::encrypt( self::api_key() ), '' ) );
+		$consent = new \CampaignBridge\Services\Campaign\Audience_Consent_Policy();
+		self::assertTrue( $consent->save( 'mailchimp', 'abc123', true, $consent->confirmation_token( 'mailchimp' ) ) );
 		( new Provider_Discovery_Repository() )->save(
 			(string) ( new Mailchimp_Discovery() )->account_key( array( 'api_key' => self::api_key() ) ),
 			Discovery_Result::create(

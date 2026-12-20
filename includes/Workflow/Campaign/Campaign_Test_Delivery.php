@@ -9,6 +9,8 @@ declare(strict_types=1);
 
 namespace CampaignBridge\Workflow\Campaign;
 
+use CampaignBridge\Domain\Campaign\Audience_Consent_Source;
+
 use CampaignBridge\Workflow\Lock\Lock_Manager;
 use CampaignBridge\Domain\Campaign\Audit_Context;
 use CampaignBridge\Domain\Campaign\Audit_Event;
@@ -95,6 +97,7 @@ final class Campaign_Test_Delivery {
 	 * @param Provider_Token_Mapper            $tokens       Personalization token mapper.
 	 * @param Provider_Discovery_Service       $discovery    Provider discovery service.
 	 * @param Delivery_Policy_Source           $policies     Delivery policy source.
+	 * @param Audience_Consent_Source          $consent      Audience permission policy.
 	 * @param Lock_Manager|null                $locks        Lock manager; null runs without locking.
 	 */
 	public function __construct(
@@ -111,6 +114,7 @@ final class Campaign_Test_Delivery {
 		private readonly Provider_Token_Mapper $tokens,
 		private readonly Provider_Discovery_Service $discovery,
 		private readonly Delivery_Policy_Source $policies,
+		private readonly Audience_Consent_Source $consent,
 		private readonly ?Lock_Manager $locks = null
 	) {}
 
@@ -200,7 +204,7 @@ final class Campaign_Test_Delivery {
 		if ( self::QUOTA <= $this->recent_tests( $campaign_id ) ) {
 			return $this->refuse( Campaign_Workflow_Error::RATE_LIMITED, sprintf( 'This campaign has reached its limit of %d test sends per day.', self::QUOTA ), $actor, $campaign_id, $campaign );
 		}
-		$content = ( new Campaign_Draft_Content_Builder( $this->tokens, $this->discovery ) )->build( $snapshot, (string) $campaign->audience_reference(), $settings, $reference->remote_id() );
+		$content = ( new Campaign_Draft_Content_Builder( $this->tokens, $this->discovery, $this->consent ) )->build( $this->gateway->slug(), $snapshot, (string) $campaign->audience_reference(), $settings, $reference->remote_id() );
 		if ( $content instanceof Campaign_Workflow_Error ) {
 			return $this->refuse( $content->code(), $content->message(), $actor, $campaign_id, $campaign );
 		}
