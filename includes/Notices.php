@@ -12,6 +12,7 @@ declare(strict_types=1);
 namespace CampaignBridge;
 
 use CampaignBridge\Core\Storage;
+use CampaignBridge\Core\Storage_Prefixes;
 
 if ( ! defined( 'ABSPATH' ) ) {
 	exit;
@@ -46,7 +47,7 @@ final class Notices {
 	private const DEFAULT_TTL = 3600; // 1 hour in seconds
 
 	// User meta key for per-user notice persistence (private, prefixed with underscore).
-	private const USER_META_KEY = '_campaignbridge_notices';
+	private const USER_META_KEY = Storage_Prefixes::NOTICE_USER_META_KEY;
 
 	/**
 	 * Current request notices (for immediate display).
