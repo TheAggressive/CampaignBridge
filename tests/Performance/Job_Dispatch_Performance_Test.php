@@ -11,6 +11,7 @@ namespace CampaignBridge\Tests\Performance;
 
 use CampaignBridge\Cron\Job_Dispatcher;
 use CampaignBridge\Repository\Schema_Manager;
+use CampaignBridge\Repository\Retention_Policy_Repository;
 use CampaignBridge\Services\Job\Job_Factory;
 use CampaignBridge\Tests\Helpers\Test_Case;
 
@@ -28,6 +29,11 @@ final class Job_Dispatch_Performance_Test extends Test_Case {
 	public function test_an_idle_tick_is_a_handful_of_queries(): void {
 		// The sweep check, the claim selects, and the purge.
 		self::assertLessThanOrEqual( 6, $this->queries_for_tick() );
+	}
+
+	public function test_enabled_audit_retention_adds_only_one_cleanup_query(): void {
+		self::assertTrue( ( new Retention_Policy_Repository() )->save( array( 'job_days' => '7d', 'audit_days' => '30d' ) ) );
+		self::assertLessThanOrEqual( 7, $this->queries_for_tick() );
 	}
 
 	public function test_a_busy_tick_is_bounded_by_the_batch_not_the_queue(): void {
