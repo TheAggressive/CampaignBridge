@@ -336,27 +336,41 @@ export function CampaignsApp({
     [load]
   );
 
+  const statusViews: Array<{
+    label: string;
+    states: CampaignState[];
+  }> = [
+    { label: __('All campaigns', 'campaignbridge'), states: [] },
+    { label: __('Drafts', 'campaignbridge'), states: ['draft'] },
+    { label: __('Review', 'campaignbridge'), states: ['ready_for_review'] },
+    {
+      label: __('Delivery', 'campaignbridge'),
+      states: ['approved', 'provider_draft', 'scheduled', 'sending'],
+    },
+    { label: __('Sent', 'campaignbridge'), states: ['sent'] },
+    {
+      label: __('Needs attention', 'campaignbridge'),
+      states: ['failed', 'unknown'],
+    },
+    { label: __('Archived', 'campaignbridge'), states: ['archived'] },
+  ];
+  const selectedStates = viewToQuery(view).states;
+
+  const selectStatus = (states: CampaignState[]) => {
+    setView(current => ({
+      ...current,
+      page: 1,
+      filters: [
+        ...(current.filters ?? []).filter(filter => filter.field !== 'state'),
+        ...(states.length
+          ? [{ field: 'state', operator: 'isAny' as const, value: states }]
+          : []),
+      ],
+    }));
+  };
+
   return (
     <div className='campaignbridge-campaigns__app'>
-      <div className='campaignbridge-campaigns__toolbar'>
-        <span className='campaignbridge-campaigns__total'>
-          {collection &&
-            !loading &&
-            sprintf(
-              /* translators: %d: number of matching campaigns. */
-              _n(
-                '%d campaign',
-                '%d campaigns',
-                collection.pagination.total,
-                'campaignbridge'
-              ),
-              collection.pagination.total
-            )}
-        </span>
-        <Button variant='primary' onClick={() => setCreating(true)}>
-          {__('New campaign', 'campaignbridge')}
-        </Button>
-      </div>
       <OnboardingChecklist
         initial={config.onboarding}
         onCreateCampaign={() => setCreating(true)}
@@ -379,6 +393,53 @@ export function CampaignsApp({
       )}
 
       <div className='cb-admin-card campaignbridge-campaigns__list'>
+        <div className='campaignbridge-campaigns__toolbar'>
+          <div>
+            <h2>{__('Campaign library', 'campaignbridge')}</h2>
+            <span className='campaignbridge-campaigns__total' role='status'>
+              {collection &&
+                !loading &&
+                sprintf(
+                  /* translators: %d: number of matching campaigns. */
+                  _n(
+                    '%d campaign',
+                    '%d campaigns',
+                    collection.pagination.total,
+                    'campaignbridge'
+                  ),
+                  collection.pagination.total
+                )}
+            </span>
+          </div>
+          <Button variant='primary' onClick={() => setCreating(true)}>
+            <span
+              className='dashicons dashicons-plus-alt2'
+              aria-hidden='true'
+            />
+            {__('New campaign', 'campaignbridge')}
+          </Button>
+        </div>
+        <div
+          className='campaignbridge-campaigns__quick-views'
+          role='group'
+          aria-label={__('Filter campaigns by status', 'campaignbridge')}
+        >
+          {statusViews.map(({ label, states }) => {
+            const selected =
+              states.length === selectedStates.length &&
+              states.every(state => selectedStates.includes(state));
+            return (
+              <button
+                key={label}
+                type='button'
+                aria-pressed={selected}
+                onClick={() => selectStatus(states)}
+              >
+                {label}
+              </button>
+            );
+          })}
+        </div>
         <DataViews<Campaign>
           data={collection?.items ?? []}
           fields={fields}
@@ -395,6 +456,10 @@ export function CampaignsApp({
           getItemId={item => item.id}
           empty={
             <div className='campaignbridge-campaigns__empty'>
+              <span
+                className='cb-admin-empty__icon dashicons dashicons-email-alt2'
+                aria-hidden='true'
+              />
               <p>
                 {view.filters?.length
                   ? __('No campaigns match these filters.', 'campaignbridge')

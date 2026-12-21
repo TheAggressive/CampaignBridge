@@ -281,11 +281,11 @@ class Screen_Registry {
 	 */
 	private function render_product_header( string $screen_name, array $config ): void {
 		$destinations = array(
-			'campaigns'  => array( __( 'Campaigns', 'campaignbridge' ), 'admin.php?page=campaignbridge-campaigns', \CampaignBridge\Core\Capabilities::CREATE_CAMPAIGNS ),
-			'templates'  => array( __( 'Templates', 'campaignbridge' ), 'edit.php?post_type=cb_templates', \CampaignBridge\Core\Capabilities::EDIT_TEMPLATES ),
-			'settings'   => array( __( 'Settings', 'campaignbridge' ), 'admin.php?page=campaignbridge-settings', \CampaignBridge\Core\Capabilities::MANAGE ),
-			'post-types' => array( __( 'Post types', 'campaignbridge' ), 'admin.php?page=campaignbridge-post-types', \CampaignBridge\Core\Capabilities::MANAGE ),
-			'status'     => array( __( 'Status', 'campaignbridge' ), 'admin.php?page=campaignbridge-status', \CampaignBridge\Core\Capabilities::MANAGE ),
+			'campaigns'  => array( __( 'Campaigns', 'campaignbridge' ), 'admin.php?page=campaignbridge-campaigns', \CampaignBridge\Core\Capabilities::CREATE_CAMPAIGNS, 'dashicons-email-alt2' ),
+			'templates'  => array( __( 'Templates', 'campaignbridge' ), 'edit.php?post_type=cb_templates', \CampaignBridge\Core\Capabilities::EDIT_TEMPLATES, 'dashicons-layout' ),
+			'settings'   => array( __( 'Settings', 'campaignbridge' ), 'admin.php?page=campaignbridge-settings', \CampaignBridge\Core\Capabilities::MANAGE, 'dashicons-admin-settings' ),
+			'post-types' => array( __( 'Post types', 'campaignbridge' ), 'admin.php?page=campaignbridge-post-types', \CampaignBridge\Core\Capabilities::MANAGE, 'dashicons-admin-post' ),
+			'status'     => array( __( 'Status', 'campaignbridge' ), 'admin.php?page=campaignbridge-status', \CampaignBridge\Core\Capabilities::MANAGE, 'dashicons-chart-area' ),
 		);
 		?>
 		<header class="cb-admin-product-header campaignbridge-product-header">
@@ -294,7 +294,7 @@ class Screen_Registry {
 				<nav class="campaignbridge-product-header__nav" aria-label="<?php esc_attr_e( 'CampaignBridge navigation', 'campaignbridge' ); ?>">
 					<?php foreach ( $destinations as $destination => $details ) : ?>
 						<?php if ( current_user_can( $details[2] ) ) : ?>
-							<a href="<?php echo esc_url( admin_url( $details[1] ) ); ?>" <?php echo $screen_name === $destination ? 'aria-current="page"' : ''; ?>><?php echo esc_html( $details[0] ); ?></a>
+							<a href="<?php echo esc_url( admin_url( $details[1] ) ); ?>" <?php echo $screen_name === $destination ? 'aria-current="page"' : ''; ?>><span class="dashicons <?php echo esc_attr( $details[3] ); ?>" aria-hidden="true"></span><?php echo esc_html( $details[0] ); ?></a>
 						<?php endif; ?>
 					<?php endforeach; ?>
 				</nav>

@@ -28,10 +28,9 @@ final class Brand_Assets {
 	public const MENU_ICON = 'CB_Icon_Mono_Dark.svg';
 
 	/**
-	 * Full-color horizontal logo for the admin product header, which sits on
-	 * the light admin background.
+	 * Full-color horizontal logo for the dark admin product header.
 	 */
-	public const HEADER_LOGO = 'CB_Horizontal_Color_Light.svg';
+	public const HEADER_LOGO = 'CB_Horizontal_Color_Dark.svg';
 
 	private const DIRECTORY = 'assets/brand/';
 
