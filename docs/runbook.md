@@ -1,5 +1,14 @@
 # Operations runbook
 
+## Personal data requests
+
+Use WordPress **Tools → Export Personal Data** or **Tools → Erase Personal
+Data** with the subject's email. CampaignBridge contributes local personal
+data to the export and deletes private account preferences and saved notices
+during erasure. The erasure result identifies operational records requiring
+retention or manual review. See [Privacy and personal data](privacy.md) for the
+data inventory, retained records and provider boundary.
+
 ## Checking site health
 
 **CampaignBridge → Status → CampaignBridge Health** reads stored state only:
@@ -374,6 +383,14 @@ attempt was recorded.
    overwritten with the approved values.
 
 ### Delivery refused by a policy
+
+- **"Ask a manager to confirm permission for the selected audience"** (`400`):
+  a manager opens **Settings → Policies → Audience permission**, enters the
+  exact Mailchimp audience IDs, confirms permission, and saves. Remove IDs
+  or clear the list to revoke permission for new operations. Renew
+  declarations after replacing or re-encrypting the connection. If a
+  campaign was already scheduled in Mailchimp, unschedule it explicitly
+  when permission is withdrawn.
 
 - **"Separation of duties is required"** (`403`): the person scheduling
   approved the campaign. Ask another person with delivery authority. If the

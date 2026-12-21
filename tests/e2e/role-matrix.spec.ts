@@ -157,6 +157,21 @@ test('each operator role sees only its own data and actions', async ({
 
     // Author: their own campaigns and templates, nothing else.
     await author.page.goto(CAMPAIGNS_PATH);
+    const authorNavigation = author.page.getByRole('navigation', {
+      name: 'CampaignBridge navigation',
+    });
+    await expect(
+      authorNavigation.getByRole('link', { name: 'Campaigns', exact: true })
+    ).toHaveAttribute('aria-current', 'page');
+    await expect(
+      authorNavigation.getByRole('link', { name: 'Templates', exact: true })
+    ).toBeVisible();
+    await expect(
+      authorNavigation.getByRole('link', { name: 'Settings', exact: true })
+    ).toHaveCount(0);
+    await expect(
+      authorNavigation.getByRole('link', { name: 'Status', exact: true })
+    ).toHaveCount(0);
     const authored = await campaignThrough(author.page, templateId, [
       'snapshot',
       'submit',
@@ -262,6 +277,13 @@ test('each operator role sees only its own data and actions', async ({
 
     // Deliverer: a second person may test, schedule, and send it.
     await deliverer.page.goto(`${CAMPAIGNS_PATH}&campaign=${authored.id}`);
+    const delivererSummary = deliverer.page.locator(
+      '.campaignbridge-campaigns__summary'
+    );
+    await expect(
+      delivererSummary.getByText('Template', { exact: true })
+    ).toBeVisible();
+    await expect(delivererSummary.getByRole('link')).toHaveCount(0);
     const delivererDelivery = deliverer.page.locator(
       '.campaignbridge-campaigns__delivery'
     );

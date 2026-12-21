@@ -54,6 +54,7 @@ final class Campaign_Draft_Handoff_Factory {
 			( new Mailchimp_Provider() )->capabilities(),
 			new Mailchimp_Token_Mapper(),
 			$discovery,
+			new Audience_Consent_Policy(),
 			Lock_Factory::manager()
 		);
 	}

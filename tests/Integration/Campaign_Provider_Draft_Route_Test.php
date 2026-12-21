@@ -86,6 +86,8 @@ final class Campaign_Provider_Draft_Route_Test extends Test_Case {
 		$this->admin_id = $this->create_test_user( array( 'role' => 'administrator' ) );
 		wp_set_current_user( $this->admin_id );
 		( new Provider_Connection_Repository() )->save( Provider_Connection::create( 'mailchimp', Encryption::encrypt( self::api_key() ), '' ) );
+		$consent = new \CampaignBridge\Services\Campaign\Audience_Consent_Policy();
+		self::assertTrue( $consent->save( 'mailchimp', 'abc123', true, $consent->confirmation_token( 'mailchimp' ) ) );
 		( new Provider_Discovery_Repository() )->save(
 			(string) ( new Mailchimp_Discovery() )->account_key( array( 'api_key' => self::api_key() ) ),
 			Discovery_Result::create(
@@ -149,6 +151,24 @@ final class Campaign_Provider_Draft_Route_Test extends Test_Case {
 		self::assertSame( $campaign['id'], ( new Remote_Campaign_Reference_Repository() )->find_remote( 'mailchimp', 'mc0042' )?->campaign_id() );
 	}
 
+	public function test_permission_is_required_at_approval_and_rechecked_at_draft_handoff(): void {
+		$consent = new \CampaignBridge\Services\Campaign\Audience_Consent_Policy();
+		self::assertTrue( $consent->save( 'mailchimp', '', false, $consent->confirmation_token( 'mailchimp' ) ) );
+		$campaign = $this->approved_campaign( 'Hello', null, false );
+		self::assertFalse( $campaign['audience_permission_confirmed'] );
+		$denied = $this->request( 'POST', "/{$campaign['id']}/approve", array( 'expected_version' => 3 ) );
+		self::assertSame( 400, $denied->get_status() );
+		self::assertSame( 3, ( new Campaign_Repository() )->get( $campaign['id'] )?->version() );
+		self::assertTrue( $consent->save( 'mailchimp', 'abc123', true, $consent->confirmation_token( 'mailchimp' ) ) );
+		$approved = $this->request( 'POST', "/{$campaign['id']}/approve", array( 'expected_version' => 3 ) );
+		self::assertSame( 200, $approved->get_status() );
+		self::assertTrue( $approved->get_data()['campaign']['audience_permission_confirmed'] );
+		self::assertTrue( $consent->save( 'mailchimp', '', false, $consent->confirmation_token( 'mailchimp' ) ) );
+		self::assertSame( 400, $this->draft( $campaign['id'], 4, 'no-consent' )->get_status() );
+		self::assertSame( array(), $this->requests );
+		self::assertSame( array(), ( new Delivery_Attempt_Repository() )->for_campaign( $campaign['id'] ) );
+	}
+
 	public function test_unconfirmed_create_returns_a_conflict_and_is_not_retried(): void {
 		$campaign      = $this->approved_campaign();
 		$this->replies = array( array( 503, '{"detail":"private upstream detail"}' ) );
@@ -209,8 +229,8 @@ final class Campaign_Provider_Draft_Route_Test extends Test_Case {
 	 * @param array<string, string>|null $targeting Provider and audience, or an empty array for none.
 	 * @return array<string, mixed>
 	 */
-	private function approved_campaign( string $paragraph = 'Hello {{cb:subscriber.first_name}}', ?array $targeting = null ): array {
-		$template = $this->factory->post->create(
+	private function approved_campaign( string $paragraph = 'Hello {{cb:subscriber.first_name}}', ?array $targeting = null, bool $approve = true ): array {
+		$template             = $this->factory->post->create(
 			array(
 				'post_type'    => Post_Type_Email_Template::POST_TYPE,
 				'post_status'  => 'publish',
@@ -237,6 +257,9 @@ final class Campaign_Provider_Draft_Route_Test extends Test_Case {
 		)->get_data()['campaign'];
 		self::assertSame( 200, $this->request( 'POST', "/{$campaign['id']}/snapshot", array( 'expected_version' => 1 ) )->get_status() );
 		self::assertSame( 200, $this->request( 'POST', "/{$campaign['id']}/submit", array( 'expected_version' => 2 ) )->get_status() );
+		if ( ! $approve ) {
+			return $this->request( 'GET', "/{$campaign['id']}" )->get_data()['campaign'];
+		}
 		$approved = $this->request( 'POST', "/{$campaign['id']}/approve", array( 'expected_version' => 3 ) );
 		self::assertSame( 'approved', $approved->get_data()['campaign']['state'] );
 

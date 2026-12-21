@@ -157,7 +157,8 @@ final class Campaign_Test_Delivery_Test extends Test_Case {
 			new Test_Delivery_Template_Authority(),
 			new Database_Transaction(),
 			new Random_Id_Generator(),
-			$this->clock
+			$this->clock,
+			$this->createConfiguredMock( \CampaignBridge\Domain\Campaign\Audience_Consent_Source::class, array( 'permits' => true ) )
 		);
 		$this->delivery   = new Campaign_Test_Delivery(
 			$this->campaigns,
@@ -172,7 +173,8 @@ final class Campaign_Test_Delivery_Test extends Test_Case {
 			$this->drafts,
 			new Mailchimp_Token_Mapper(),
 			new Provider_Discovery_Service( new Mailchimp_Discovery(), new Provider_Discovery_Repository(), new System_Clock() ),
-			$this->policies
+			$this->policies,
+			$this->createConfiguredMock( \CampaignBridge\Domain\Campaign\Audience_Consent_Source::class, array( 'permits' => true ) )
 		);
 
 		kses_remove_filters();

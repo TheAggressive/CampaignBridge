@@ -9,6 +9,8 @@ declare(strict_types=1);
 
 namespace CampaignBridge\Workflow\Campaign;
 
+use CampaignBridge\Domain\Campaign\Audience_Consent_Source;
+
 use CampaignBridge\Workflow\Lock\Lock_Manager;
 use CampaignBridge\Domain\Campaign\Audit_Event_Source;
 use CampaignBridge\Domain\Campaign\Campaign;
@@ -104,6 +106,7 @@ final class Campaign_Scheduler {
 	 * @param Provider_Token_Mapper            $tokens       Personalization token mapper.
 	 * @param Provider_Discovery_Service       $discovery    Provider discovery service.
 	 * @param Delivery_Policy_Source           $policies     Delivery policy source.
+	 * @param Audience_Consent_Source          $consent      Audience permission policy.
 	 * @param Lock_Manager|null                $locks        Lock manager; null runs without locking.
 	 */
 	public function __construct(
@@ -121,6 +124,7 @@ final class Campaign_Scheduler {
 		private readonly Provider_Token_Mapper $tokens,
 		private readonly Provider_Discovery_Service $discovery,
 		private readonly Delivery_Policy_Source $policies,
+		private readonly Audience_Consent_Source $consent,
 		private readonly ?Lock_Manager $locks = null
 	) {
 		$this->audit_events = new Campaign_Audit_Events( $audits, $ids, $clock );
@@ -303,7 +307,7 @@ final class Campaign_Scheduler {
 		if ( $snapshot instanceof Campaign_Workflow_Error ) {
 			return $this->refuse( $operation, $snapshot->code(), $snapshot->message(), $actor, $campaign_id, $campaign );
 		}
-		$content = ( new Campaign_Draft_Content_Builder( $this->tokens, $this->discovery ) )->build( $snapshot, (string) $campaign->audience_reference(), $settings, $reference->remote_id() );
+		$content = ( new Campaign_Draft_Content_Builder( $this->tokens, $this->discovery, $this->consent ) )->build( $this->gateway->slug(), $snapshot, (string) $campaign->audience_reference(), $settings, $reference->remote_id() );
 		if ( $content instanceof Campaign_Workflow_Error ) {
 			return $this->refuse( $operation, $content->code(), $content->message(), $actor, $campaign_id, $campaign );
 		}

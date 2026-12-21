@@ -101,6 +101,7 @@ export interface Campaign {
   template_id: number;
   provider: string | null;
   audience_reference: string | null;
+  audience_permission_confirmed: boolean | null;
   active_snapshot_id: string | null;
   created_at: string;
   updated_at: string;
@@ -181,6 +182,7 @@ export interface ProviderOption {
 export interface CampaignsConfig {
   currentUserId: number;
   canManageAll: boolean;
+  canEditTemplates: boolean;
   templatesRestBase: string;
   newTemplateUrl: string;
   editTemplateUrl: string;

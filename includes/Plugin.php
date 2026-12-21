@@ -11,6 +11,7 @@ declare(strict_types=1);
 namespace CampaignBridge;
 
 use CampaignBridge\Admin\Native_Editor;
+use CampaignBridge\Admin\Privacy_Tools;
 use CampaignBridge\Blocks\Blocks;
 use CampaignBridge\Core\Capabilities;
 use CampaignBridge\Cron\Job_Dispatcher;
@@ -29,6 +30,7 @@ class Plugin {
 	/** Initialize the plugin after the bootstrap runtime checks. */
 	public function __construct() {
 		Notices::init();
+		Privacy_Tools::register();
 		Blocks::init();
 		Post_Type_Email_Template::init();
 		Native_Editor::init();

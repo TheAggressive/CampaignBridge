@@ -261,6 +261,7 @@ Campaign (`campaignbridge-campaign-result` wraps it as `{ "campaign": … }`):
     "template_id": 42,
     "provider": null,
     "audience_reference": null,
+    "audience_permission_confirmed": null,
     "active_snapshot_id": "snapshot-8c1d…",
     "created_at": "2026-09-29T12:00:00Z",
     "updated_at": "2026-09-29T12:05:00Z",
@@ -721,17 +722,27 @@ delivery attempts, and the report is not persisted.
 
 ### Delivery policies
 
-Managers (`campaignbridge_manage`) set opt-in governance policies on the
-**Settings → Policies** tab. Both are off by default and only ever add
-refusals. People who only approve, test, or send cannot change them, and
-"Reset all settings" leaves them unchanged.
+Managers (`campaignbridge_manage`) set governance policies on the
+**Settings → Policies** tab. Separation of duties and test-domain
+restrictions are off by default. Audience permission requires explicit
+configuration before provider approval and new delivery. People who only
+approve, test, or send cannot change the policies. "Reset all settings"
+leaves the delivery policy options unchanged.
 
 | Policy | Effect |
 | --- | --- |
 | Require a second person to deliver | The campaign's approver (`approved_by_user_id`) cannot schedule it, or send it once sending exists. An approval recorded before the approver was tracked fails closed; a manager recreates the campaign or delivers it with the policy off. Unscheduling is never blocked, because it stops delivery. |
 | Allowed test-recipient domains | Tests may go only to these exact domains (no implied subdomains). When the setting is non-empty but no entry is a valid domain, no test can be sent. |
+| Audience permission | An exact audience ID must have a manager declaration for the current connection. Approval, new provider draft, test, schedule and send return `400 campaignbridge_campaign_validation_failed` without it. |
 
-Policy denials are audited with `result` `denied` and the policy name.
+`audience_permission_confirmed` is the current policy result for the
+campaign target, or `null` for HTML-only campaigns. It changes independently
+of the campaign version. The server reevaluates the policy for each new
+operation. Replays, reconciliation and unscheduling remain available.
+
+Separation-of-duties and test-domain denials are audited with `result`
+`denied` and the policy name. Audience permission refusals are recorded as
+validation failures.
 
 ### Content validation outcomes
 

@@ -23,6 +23,7 @@ export function OnboardingChecklist({
   const [state, setState] = useState(initial);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [showSteps, setShowSteps] = useState(!initial.complete);
 
   if (!state.visible) return null;
 
@@ -42,20 +43,56 @@ export function OnboardingChecklist({
       .finally(() => setBusy(false));
   };
 
+  const required = state.steps.filter(step => !step.optional);
+  const done = required.filter(step => step.done).length;
+
   return (
     <section
       className='cb-admin-card campaignbridge-campaigns__onboarding'
       aria-labelledby='campaignbridge-onboarding-heading'
     >
       <div className='campaignbridge-campaigns__onboarding-head'>
-        <h2 id='campaignbridge-onboarding-heading'>
-          {state.complete
-            ? __('You’re set up', 'campaignbridge')
-            : __('Get set up', 'campaignbridge')}
-        </h2>
-        <span className='campaignbridge-campaigns__onboarding-progress'>
-          {onboardingProgress(state.steps)}
+        <span
+          className='campaignbridge-campaigns__onboarding-icon'
+          aria-hidden='true'
+        >
+          <span
+            className={`dashicons ${state.complete ? 'dashicons-yes-alt' : 'dashicons-marker'}`}
+          />
         </span>
+        <div className='campaignbridge-campaigns__onboarding-title'>
+          <h2 id='campaignbridge-onboarding-heading'>
+            {state.complete
+              ? __('You’re set up', 'campaignbridge')
+              : __('Get set up', 'campaignbridge')}
+          </h2>
+          <span className='campaignbridge-campaigns__onboarding-progress'>
+            {onboardingProgress(state.steps)}
+          </span>
+        </div>
+        <progress
+          className='campaignbridge-campaigns__onboarding-meter'
+          value={done}
+          max={required.length || 1}
+          aria-label={__('Required setup steps completed', 'campaignbridge')}
+        />
+        {state.complete && (
+          <div className='campaignbridge-campaigns__onboarding-actions'>
+            <Button
+              variant='link'
+              aria-expanded={showSteps}
+              aria-controls='campaignbridge-onboarding-steps'
+              onClick={() => setShowSteps(value => !value)}
+            >
+              {showSteps
+                ? __('Hide checklist', 'campaignbridge')
+                : __('Review checklist', 'campaignbridge')}
+            </Button>
+            <Button variant='secondary' onClick={dismiss} isBusy={busy}>
+              {__('Dismiss checklist', 'campaignbridge')}
+            </Button>
+          </div>
+        )}
       </div>
       {state.dismissed && !state.complete && (
         <p>
@@ -65,7 +102,11 @@ export function OnboardingChecklist({
           )}
         </p>
       )}
-      <ol className='campaignbridge-campaigns__onboarding-steps'>
+      <ol
+        id='campaignbridge-onboarding-steps'
+        className='campaignbridge-campaigns__onboarding-steps'
+        hidden={state.complete && !showSteps}
+      >
         {state.steps.map(step => (
           <li
             key={step.id}
@@ -112,11 +153,6 @@ export function OnboardingChecklist({
         <Notice status='error' isDismissible={false}>
           {error}
         </Notice>
-      )}
-      {state.complete && (
-        <Button variant='secondary' onClick={dismiss} isBusy={busy}>
-          {__('Dismiss checklist', 'campaignbridge')}
-        </Button>
       )}
     </section>
   );

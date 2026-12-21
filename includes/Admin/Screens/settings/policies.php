@@ -75,6 +75,7 @@ $campaignbridge_retention_form = Form::make( 'retention_policies', array( 'data_
 	->submit( __( 'Save retention policies', 'campaignbridge' ) );
 ?>
 <div class="campaignbridge-policies">
+	<?php require __DIR__ . '/partials/audience-consent.php'; ?>
 	<?php $campaignbridge_policy_form->form_start(); ?>
 	<section class="cb-admin-card campaignbridge-card" aria-labelledby="campaignbridge-policy-delivery-title">
 		<header class="cb-admin-card__header"><span class="dashicons dashicons-groups" aria-hidden="true"></span><div><h2 id="campaignbridge-policy-delivery-title"><?php esc_html_e( 'Separation of duties', 'campaignbridge' ); ?></h2><p><?php esc_html_e( 'Require a different person to deliver a campaign than the one who approved it.', 'campaignbridge' ); ?></p></div></header>

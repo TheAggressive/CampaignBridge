@@ -205,6 +205,50 @@ class Admin_Form_Screens_Test extends Test_Case {
 		$_POST = array();
 	}
 
+	public function test_audience_permission_form_requires_confirmation_and_current_connection(): void {
+		$this->store_mailchimp_key();
+		$policy = new \CampaignBridge\Services\Campaign\Audience_Consent_Policy();
+		$this->assertFalse( $policy->permits( 'mailchimp', 'abc123' ) );
+		$token = $policy->confirmation_token( 'mailchimp' );
+		$_POST = array(
+			'audience_consent'         => array(
+				'form_id'           => 'audience_consent',
+				'consent_audiences' => "abc123\nother-ID",
+				'consent_token'     => $token,
+			),
+			'audience_consent_wpnonce' => wp_create_nonce( 'campaignbridge_form_audience_consent' ),
+		);
+		$this->render_screen( 'policies' );
+		$this->assertFalse( $policy->permits( 'mailchimp', 'abc123' ) );
+		$_POST['audience_consent']['consent_confirmed'] = '1';
+		$html = $this->render_screen( 'policies' );
+		$this->assertStringContainsString( 'other-ID', $html );
+		$this->assertSame( array( 'abc123', 'other-ID' ), $policy->current( 'mailchimp' ) );
+		$this->assertFalse( $policy->permits( 'mailchimp', 'ABC123' ) );
+		$this->assertFalse( $policy->permits( 'mailchimp', 'abc123', array( 'api_key' => 'different' ) ) );
+		$this->assertFalse( $policy->permits( 'other-provider', 'abc123' ) );
+		$this->assertFalse( $policy->save( 'mailchimp', "new-ID\ninvalid id", true, $token ) );
+		$this->assertTrue( $policy->permits( 'mailchimp', 'abc123' ) );
+
+		$manager = get_current_user_id();
+		wp_set_current_user( self::factory()->user->create( array( 'role' => 'subscriber' ) ) );
+		$this->assertFalse( $policy->save( 'mailchimp', 'new-ID', true, $policy->confirmation_token( 'mailchimp' ) ) );
+		wp_set_current_user( $manager );
+
+		( new \CampaignBridge\Repository\Provider_Connection_Repository() )->save( \CampaignBridge\Domain\Campaign\Provider_Connection::create( 'mailchimp', Encryption::encrypt( str_repeat( 'e', 32 ) . '-us1' ), '' ) );
+		$this->assertFalse( $policy->permits( 'mailchimp', 'abc123' ) );
+		$this->render_screen( 'policies' );
+		$this->assertSame( array(), $policy->current( 'mailchimp' ), 'A stale form cannot declare audiences for a replacement connection.' );
+
+		$_POST['audience_consent']['consent_token'] = $policy->confirmation_token( 'mailchimp' );
+		$this->render_screen( 'policies' );
+		$this->assertTrue( $policy->permits( 'mailchimp', 'abc123' ) );
+		$_POST['audience_consent']['consent_audiences'] = '';
+		unset( $_POST['audience_consent']['consent_confirmed'] );
+		$this->render_screen( 'policies' );
+		$this->assertSame( array(), $policy->current( 'mailchimp' ) );
+	}
+
 	public function test_policies_screen_saves_and_shows_the_effective_policy(): void {
 		$this->submit_policies( '1', "Example.com\nnot a domain" );
 		$html = $this->render_screen( 'policies' );

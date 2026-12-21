@@ -305,6 +305,13 @@ final class CampaignBridge_E2E_Mailchimp {
 			update_option( 'campaignbridge_provider', 'mailchimp' );
 		}
 
+		// Only configure permission for the simulator's own credential.
+		$settings = \CampaignBridge\Services\Provider\Provider_Discovery_Factory::settings( 'mailchimp' );
+		if ( true === $request->get_param( 'connect' ) && self::api_key() === ( $settings['api_key'] ?? null ) ) {
+			$consent = new \CampaignBridge\Services\Campaign\Audience_Consent_Policy();
+			$consent->save( 'mailchimp', self::AUDIENCE, true, $consent->confirmation_token( 'mailchimp' ) );
+		}
+
 		// Whether the stored connection is the simulator's own, so only then may a test verify it.
 		return rest_ensure_response( $state + array( 'created_connection' => $created ) );
 	}

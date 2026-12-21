@@ -220,6 +220,14 @@ export function CampaignDetail({
         >
           {labels[campaign.state]}
         </span>
+        {campaign.provider && campaign.audience_reference && (
+          <a
+            className='campaignbridge-campaigns__jump-delivery'
+            href='#campaignbridge-delivery'
+          >
+            {__('Jump to delivery', 'campaignbridge')}
+          </a>
+        )}
       </header>
 
       <div aria-live='polite'>
@@ -255,24 +263,36 @@ export function CampaignDetail({
 
       <section className='cb-admin-card campaignbridge-campaigns__summary'>
         <dl>
-          <dt>{__('Template', 'campaignbridge')}</dt>
-          <dd>
-            <ExternalLink
-              href={`${config.editTemplateUrl}${campaign.template_id}`}
-            >
-              {title}
-            </ExternalLink>
-          </dd>
-          <dt>{__('Delivery', 'campaignbridge')}</dt>
-          <dd>{providerLabel(campaign.provider, providerNames)}</dd>
-          <dt>{__('Audience', 'campaignbridge')}</dt>
-          <dd>{campaign.audience_reference ?? '—'}</dd>
-          <dt>{__('Updated', 'campaignbridge')}</dt>
-          <dd>
-            <time dateTime={campaign.updated_at}>
-              {new Date(campaign.updated_at).toLocaleString()}
-            </time>
-          </dd>
+          <div>
+            <dt>{__('Template', 'campaignbridge')}</dt>
+            <dd>
+              {config.canEditTemplates ? (
+                <ExternalLink
+                  href={`${config.editTemplateUrl}${campaign.template_id}`}
+                >
+                  {title}
+                </ExternalLink>
+              ) : (
+                title
+              )}
+            </dd>
+          </div>
+          <div>
+            <dt>{__('Delivery', 'campaignbridge')}</dt>
+            <dd>{providerLabel(campaign.provider, providerNames)}</dd>
+          </div>
+          <div>
+            <dt>{__('Audience', 'campaignbridge')}</dt>
+            <dd>{campaign.audience_reference ?? '—'}</dd>
+          </div>
+          <div>
+            <dt>{__('Updated', 'campaignbridge')}</dt>
+            <dd>
+              <time dateTime={campaign.updated_at}>
+                {new Date(campaign.updated_at).toLocaleString()}
+              </time>
+            </dd>
+          </div>
         </dl>
       </section>
 
@@ -362,6 +382,17 @@ export function CampaignDetail({
         </div>
 
         <ReviewGuidance campaign={campaign} config={config} />
+        {campaign.audience_permission_confirmed === false &&
+          ['draft', 'ready_for_review', 'approved', 'provider_draft'].includes(
+            campaign.state
+          ) && (
+            <Notice status='error' isDismissible={false}>
+              {__(
+                'A manager must confirm permission for this audience in Settings → Policies before approval or delivery.',
+                'campaignbridge'
+              )}
+            </Notice>
+          )}
 
         {check && (
           <div className='campaignbridge-campaigns__check' role='status'>
@@ -513,7 +544,7 @@ function ReviewGuidance({
   } else if (campaign.state === 'approved') {
     text = campaign.provider
       ? __(
-          'Approved. Create the provider draft below to test and deliver it.',
+          'Approved. Create the provider draft to test and deliver it.',
           'campaignbridge'
         )
       : __(

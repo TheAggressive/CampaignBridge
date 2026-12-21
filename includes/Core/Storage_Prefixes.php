@@ -30,6 +30,9 @@ class Storage_Prefixes {
 	 */
 	public const PLUGIN_PREFIX = 'campaignbridge_';
 
+	/** Existing notice key, passed through the normal user-meta prefixing. */
+	public const NOTICE_USER_META_KEY = '_campaignbridge_notices';
+
 	/**
 	 * Short prefix for individual settings (more readable).
 	 */
@@ -95,6 +98,7 @@ class Storage_Prefixes {
 		'campaignbridge_last_sync',
 		'campaignbridge_included_post_types',
 		'campaignbridge_provider_connection_mailchimp',
+		'campaignbridge_audience_consent_mailchimp',
 		'campaignbridge_database_schema',
 		'campaignbridge_policy_separate_delivery',
 		'campaignbridge_policy_test_recipient_domains',

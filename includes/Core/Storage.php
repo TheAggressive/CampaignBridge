@@ -219,6 +219,7 @@ class Storage {
 	 * @param string $key     The meta key (without prefix).
 	 * @param bool   $single  Whether to return a single value.
 	 * @return mixed The meta value.
+	 * @phpstan-impure Reads mutable WordPress user metadata.
 	 */
 	public static function get_user_meta( int $user_id, string $key, bool $single = false ): mixed {
 		$prefixed_key = Storage_Prefixes::get_user_meta_key( $key );

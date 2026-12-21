@@ -1,231 +1,301 @@
-/**
- * System Status Styles for CampaignBridge
- *
- * Dedicated stylesheet for the Status admin page.
- *
- * @package CampaignBridge
- */
+/** Stored operational health and system details. */
+.campaignbridge-status__content {
+  display: grid;
+  grid-template-columns: repeat(6, minmax(0, 1fr));
+  align-items: start;
+  gap: 20px;
+}
 
-/* Global design tokens are imported in styles.css */
-@import 'tailwindcss';
+.campaignbridge-status__section {
+  grid-column: span 2;
+  min-width: 0;
+}
 
-@layer components {
-  .cb-status {
-    /* Status Overview */
-    &__overview {
-      @apply mt-4;
+.campaignbridge-status__metrics {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  grid-column: 1 / -1;
+  gap: 16px;
+}
 
-      /* Reliable vertical rhythm between sections */
-      > * + * {
-        margin-top: calc(var(--spacing) * 8);
-      }
-    }
+.campaignbridge-status__metric {
+  display: grid;
+  grid-template-columns: 1fr auto;
+  grid-template-rows: auto auto;
+  align-items: center;
+  gap: 8px;
+  padding: 19px 20px;
 
-    /* Status Section */
-    &__section {
-      @apply rounded-lg border border-gray-200 bg-white p-6 shadow-sm;
+  strong {
+    grid-column: 1;
+    grid-row: 2;
+    color: var(--cb-admin-navy);
+    font-size: clamp(25px, 3vw, 36px);
+    font-weight: 650;
+    line-height: 1;
+    letter-spacing: -0.045em;
+    font-variant-numeric: tabular-nums;
+  }
+}
 
-      h2 {
-        @apply mt-0 mb-6 border-b border-gray-200 pb-2 text-xl font-semibold text-gray-900;
-      }
-    }
+.campaignbridge-status__metric-label {
+  grid-column: 1;
+  grid-row: 1;
+  color: var(--cb-admin-muted);
+  font-size: 13px;
+  font-weight: 550;
+}
 
-    /* Status Grid */
-    &__grid {
-      @apply gap-6;
-      grid-template-columns: repeat(1, minmax(0, 1fr));
-      display: grid;
-    }
+.campaignbridge-status__metric-icon {
+  display: grid;
+  grid-column: 2;
+  grid-row: 1 / 3;
+  place-items: center;
+  width: 44px;
+  height: 44px;
+  border-radius: 12px;
+  color: var(--cb-admin-primary);
+  background: var(--cb-admin-tint);
 
-    @media (min-width: 48rem) {
-      &__grid {
-        grid-template-columns: repeat(2, minmax(0, 1fr));
-      }
-    }
+  .dashicons {
+    width: 22px;
+    height: 22px;
+    font-size: 22px;
+  }
+}
 
-    /* Status Cards */
-    &__card {
-      border-radius: var(--radius-lg);
-      border-style: var(--tw-border-style);
-      border-width: 1px;
-      border-color: var(--color-gray-200);
-      background-color: var(--color-gray-50);
-      padding: calc(var(--spacing) * 4);
+.campaignbridge-status__metric-icon--warning {
+  background: #fff3db;
+  color: #8a5a0a;
+}
 
-      h3 {
-        margin-bottom: calc(var(--spacing) * 2);
-        font-size: var(--text-sm);
-        line-height: var(--tw-leading, var(--text-sm--line-height));
-        --tw-font-weight: var(--font-weight-medium);
-        font-weight: var(--font-weight-medium);
-        color: var(--color-gray-600);
-      }
-    }
+.campaignbridge-status__metric-icon--success {
+  background: #e5f5ed;
+  color: #197548;
+}
 
-    &__value {
-      font-size: var(--text-2xl);
-      line-height: var(--tw-leading, var(--text-2xl--line-height));
-      --tw-font-weight: var(--font-weight-bold);
-      font-weight: var(--font-weight-bold);
-      color: var(--color-gray-900);
+.campaignbridge-status__health {
+  grid-column: 1 / 4;
+  grid-row: 2 / 4;
+}
 
-      &--ok {
-        color: var(--color-emerald-600);
-      }
+.campaignbridge-status__flow {
+  grid-column: 4 / 7;
+  grid-row: 2;
+}
 
-      &--warning {
-        color: var(--color-yellow-700);
-      }
+.campaignbridge-status__jobs {
+  grid-column: 4 / 7;
+  grid-row: 3;
+}
 
-      &--error {
-        color: var(--color-red-600);
-      }
-    }
+.campaignbridge-status__section-header {
+  align-items: center;
+  border-bottom: 1px solid var(--cb-admin-border);
 
-    &__detail {
-      margin-top: calc(var(--spacing) * 1);
-      font-size: var(--text-sm);
-      line-height: var(--tw-leading, var(--text-sm--line-height));
-      color: var(--color-gray-600);
-    }
+  > .cb-admin-badge {
+    margin-left: auto;
+    flex-shrink: 0;
+  }
+}
 
-    /* Status Details */
-    &__details {
-      margin-top: calc(var(--spacing) * 6);
-      border-top-style: var(--tw-border-style);
-      border-top-width: 1px;
-      border-color: var(--color-gray-200);
-      padding-top: calc(var(--spacing) * 6);
+.campaignbridge-status__info-grid {
+  display: grid;
+  padding: 4px 22px 8px;
+}
 
-      h4 {
-        margin-bottom: calc(var(--spacing) * 4);
-        font-size: var(--text-lg);
-        line-height: var(--tw-leading, var(--text-lg--line-height));
-        --tw-font-weight: var(--font-weight-medium);
-        font-weight: var(--font-weight-medium);
-        color: var(--color-gray-900);
-      }
-    }
+.campaignbridge-status__health .campaignbridge-status__info-grid {
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 190px), 1fr));
+  gap: 0 20px;
+}
 
-    /* Block and Template Lists */
-    &__block-list,
-    &__template-list {
-      margin-top: calc(var(--spacing) * 4);
-    }
+.campaignbridge-status__info-item {
+  display: grid;
+  gap: 4px;
+  padding: 14px 0;
+  border-bottom: 1px solid var(--cb-admin-border);
+  overflow-wrap: anywhere;
 
-    &__block-item,
-    &__template-item {
-      border-style: var(--tw-border-style);
-      border-width: 1px;
-      border-color: var(--color-gray-200);
-      background-color: var(--color-gray-50);
-      padding: calc(var(--spacing) * 3);
-      border-radius: 0.25rem;
-      justify-content: space-between;
-      align-items: center;
-      display: flex;
+  &:last-child {
+    border-bottom: 0;
+  }
 
-      code {
-        background-color: var(--color-white);
-        padding-inline: calc(var(--spacing) * 2);
-        padding-block: calc(var(--spacing) * 1);
-        font-family: var(--font-mono);
-        font-size: var(--text-sm);
-        line-height: var(--tw-leading, var(--text-sm--line-height));
-        color: var(--color-gray-700);
-        border-radius: 0.25rem;
-      }
-    }
+  strong {
+    color: var(--cb-admin-muted);
+    font-size: 12px;
+    font-weight: 500;
+  }
 
-    &__block-status {
-      @apply text-lg;
-    }
+  span {
+    font-size: 14px;
+    font-weight: 600;
+  }
+}
 
-    &__template-item {
-      strong {
-        @apply text-gray-900;
-      }
-    }
+.campaignbridge-status__health .cb-admin-notice {
+  display: block;
+  margin: 16px 20px 4px;
 
-    &__template-meta {
-      @apply rounded-md bg-gray-100 p-2 text-sm text-gray-600;
-    }
+  p {
+    margin: 0 0 8px;
+  }
 
-    /* Specificity overrides kept within the same layer and block */
-    & &__section h2 {
-      @apply mt-0 mb-6 border-b border-gray-200 pb-2 text-xl font-semibold text-gray-900;
-    }
+  p:last-child {
+    margin-bottom: 0;
+  }
+}
 
-    & &__grid {
-      display: grid;
-      grid-template-columns: repeat(1, minmax(0, 1fr));
-    }
+.campaignbridge-status__distribution {
+  display: grid;
+  gap: 13px;
+  padding: 20px 22px;
+}
 
-    @media (min-width: 48rem) {
-      & &__grid {
-        grid-template-columns: repeat(2, minmax(0, 1fr));
-      }
-    }
+.campaignbridge-status__distribution-row {
+  display: grid;
+  grid-template-columns: minmax(100px, 0.9fr) minmax(40px, 1fr) 36px;
+  align-items: center;
+  gap: 12px;
+  color: var(--cb-admin-ink);
+  font-size: 13px;
 
-    & &__card h3 {
-      margin-bottom: calc(var(--spacing) * 2);
-      font-size: var(--text-sm);
-      line-height: var(--tw-leading, var(--text-sm--line-height));
-      --tw-font-weight: var(--font-weight-medium);
-      font-weight: var(--font-weight-medium);
-      color: var(--color-gray-600);
-    }
+  strong {
+    justify-self: end;
+    font-variant-numeric: tabular-nums;
+    font-weight: 650;
+  }
+}
 
-    & &__value {
-      font-size: var(--text-2xl);
-      line-height: var(--tw-leading, var(--text-2xl--line-height));
-      --tw-font-weight: var(--font-weight-bold);
-      font-weight: var(--font-weight-bold);
-      color: var(--color-gray-900);
-    }
+.campaignbridge-status__meter {
+  width: 100%;
+  height: 10px;
+  border: 0;
+  border-radius: 999px;
+  appearance: none;
+  background: #e8eef1;
+  --cb-meter-fill: #0b8190;
 
-    & &__detail {
-      margin-top: calc(var(--spacing) * 1);
-      font-size: var(--text-sm);
-      line-height: var(--tw-leading, var(--text-sm--line-height));
-      color: var(--color-gray-600);
-    }
+  &::-webkit-meter-bar {
+    height: 9px;
+    border: 0;
+    border-radius: 999px;
+    background: #e8eef1;
+  }
 
-    & &__section {
-      @apply rounded-lg border border-gray-200 bg-white p-6 shadow-sm;
-    }
+  &::-webkit-meter-optimum-value {
+    border-radius: 999px;
+    background: var(--cb-meter-fill);
+  }
 
-    & &__card {
-      border-radius: var(--radius-lg);
-      border-style: var(--tw-border-style);
-      border-width: 1px;
-      border-color: var(--color-gray-200);
-      background-color: var(--color-gray-50);
-      padding: calc(var(--spacing) * 4);
-    }
+  &::-moz-meter-bar {
+    border-radius: 999px;
+    background: var(--cb-meter-fill);
+  }
+}
 
-    & &__block-item,
-    & &__template-item {
-      border-style: var(--tw-border-style);
-      border-width: 1px;
-      border-color: var(--color-gray-200);
-      background-color: var(--color-gray-50);
-      padding: calc(var(--spacing) * 3);
-      border-radius: 0.25rem;
-      justify-content: space-between;
-      align-items: center;
-      display: flex;
-    }
+.campaignbridge-status__meter--archived,
+.campaignbridge-status__meter--cancelled {
+  --cb-meter-fill: #8999a5;
+}
 
-    & &__block-item code {
-      background-color: var(--color-white);
-      padding-inline: calc(var(--spacing) * 2);
-      padding-block: calc(var(--spacing) * 1);
-      font-family: var(--font-mono);
-      font-size: var(--text-sm);
-      line-height: var(--tw-leading, var(--text-sm--line-height));
-      color: var(--color-gray-700);
-      border-radius: 0.25rem;
-    }
+.campaignbridge-status__meter--ready_for_review {
+  --cb-meter-fill: #b57a18;
+}
+
+.campaignbridge-status__meter--failed,
+.campaignbridge-status__meter--unknown {
+  --cb-meter-fill: #b64141;
+}
+
+.campaignbridge-status__meter--sent {
+  --cb-meter-fill: #278356;
+}
+
+.campaignbridge-status__job-grid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 12px;
+  padding: 16px 22px 22px;
+
+  > div {
+    display: grid;
+    gap: 8px;
+    padding: 16px;
+    border-radius: 10px;
+    background: #f3f7f9;
+    color: var(--cb-admin-muted);
+  }
+
+  strong {
+    color: var(--cb-admin-ink);
+    font-size: 26px;
+    font-weight: 650;
+    line-height: 1;
+  }
+
+  .campaignbridge-status__number--attention {
+    color: #a92f2f;
+  }
+}
+
+@media (max-width: 1100px) {
+  .campaignbridge-status__metrics {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .campaignbridge-status__health,
+  .campaignbridge-status__flow,
+  .campaignbridge-status__jobs {
+    grid-column: 1 / -1;
+    grid-row: auto;
+  }
+
+  .campaignbridge-status__section:not(
+    .campaignbridge-status__health,
+    .campaignbridge-status__flow,
+    .campaignbridge-status__jobs
+  ) {
+    grid-column: span 3;
+  }
+}
+
+@media (max-width: 620px) {
+  .campaignbridge-status__section:not(
+    .campaignbridge-status__health,
+    .campaignbridge-status__flow,
+    .campaignbridge-status__jobs
+  ) {
+    grid-column: 1 / -1;
+  }
+
+  .campaignbridge-status__metrics {
+    gap: 10px;
+  }
+
+  .campaignbridge-status__metric {
+    padding: 14px;
+    grid-template-columns: 1fr;
+  }
+
+  .campaignbridge-status__metric-icon {
+    grid-column: 1;
+    grid-row: 1;
+  }
+
+  .campaignbridge-status__metric-label {
+    grid-row: 2;
+  }
+
+  .campaignbridge-status__metric strong {
+    grid-row: 3;
+  }
+
+  .campaignbridge-status__job-grid {
+    padding-inline: 14px;
+    gap: 8px;
+  }
+
+  .campaignbridge-status__job-grid > div {
+    padding: 10px;
   }
 }

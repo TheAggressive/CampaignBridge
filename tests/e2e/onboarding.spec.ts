@@ -128,6 +128,12 @@ test('a new operator follows the checklist to a first campaign', async ({
     await operatorPage.goto(CAMPAIGNS_PATH);
     const done = operatorPage.getByRole('region', { name: 'You’re set up' });
     await expect(done).toBeVisible();
+    const review = done.getByRole('button', { name: 'Review checklist' });
+    await expect(review).toHaveAttribute('aria-expanded', 'false');
+    await review.click();
+    await expect(
+      done.getByRole('button', { name: 'Hide checklist' })
+    ).toHaveAttribute('aria-expanded', 'true');
     await expect(
       done.getByRole('listitem').filter({ hasText: 'first campaign' })
     ).toContainText('(done)');

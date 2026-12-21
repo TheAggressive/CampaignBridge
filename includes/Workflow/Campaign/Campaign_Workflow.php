@@ -9,6 +9,8 @@ declare(strict_types=1);
 
 namespace CampaignBridge\Workflow\Campaign;
 
+use CampaignBridge\Domain\Campaign\Audience_Consent_Source;
+
 use CampaignBridge\Domain\Campaign\Audit_Event_Source;
 use CampaignBridge\Domain\Campaign\Campaign_List_Filter;
 use CampaignBridge\Domain\Campaign\Campaign;
@@ -52,6 +54,7 @@ final class Campaign_Workflow {
 	 * @param Campaign_Transaction         $transaction        Runs writes atomically.
 	 * @param Campaign_Id_Generator        $ids                Identifier generator.
 	 * @param Campaign_Clock               $clock              Source of the current time.
+	 * @param Audience_Consent_Source      $consent            Audience permission policy.
 	 */
 	public function __construct(
 		private readonly Campaign_Source $campaigns,
@@ -61,7 +64,8 @@ final class Campaign_Workflow {
 		private readonly Campaign_Template_Authority $template_authority,
 		private readonly Campaign_Transaction $transaction,
 		private readonly Campaign_Id_Generator $ids,
-		private readonly Campaign_Clock $clock
+		private readonly Campaign_Clock $clock,
+		private readonly Audience_Consent_Source $consent
 	) {
 		$this->audit_events = new Campaign_Audit_Events( $audits, $ids, $clock );
 	}
@@ -418,6 +422,10 @@ final class Campaign_Workflow {
 		$problem = null === $loaded->provider() ? null : Campaign_Compliance::problem( $artifact );
 		if ( null !== $problem ) {
 			return $this->failure( Campaign_Workflow_Error::VALIDATION_FAILED, $problem, $actor, 'campaign_approve', $campaign_id, $loaded );
+		}
+
+		if ( null !== $loaded->provider() && ! $this->consent->permits( $loaded->provider(), (string) $loaded->audience_reference() ) ) {
+			return $this->failure( Campaign_Workflow_Error::VALIDATION_FAILED, 'Ask a manager to confirm permission for the selected audience in Settings → Policies.', $actor, 'campaign_approve', $campaign_id, $loaded );
 		}
 
 		return $this->persist_mutation(

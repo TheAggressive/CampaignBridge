@@ -90,6 +90,8 @@ final class Campaign_Test_Send_Route_Test extends Test_Case {
 		$this->admin_id = $this->create_test_user( array( 'role' => 'administrator' ) );
 		wp_set_current_user( $this->admin_id );
 		( new Provider_Connection_Repository() )->save( Provider_Connection::create( 'mailchimp', Encryption::encrypt( self::api_key() ), '' ) );
+		$consent = new \CampaignBridge\Services\Campaign\Audience_Consent_Policy();
+		self::assertTrue( $consent->save( 'mailchimp', 'abc123', true, $consent->confirmation_token( 'mailchimp' ) ) );
 		( new Provider_Discovery_Repository() )->save(
 			(string) ( new Mailchimp_Discovery() )->account_key( array( 'api_key' => self::api_key() ) ),
 			Discovery_Result::create(
@@ -114,6 +116,15 @@ final class Campaign_Test_Send_Route_Test extends Test_Case {
 		$wpdb->query( 'COMMIT' );
 		wp_cache_flush();
 		parent::tearDown();
+	}
+
+	public function test_revoked_permission_blocks_new_test_sends(): void {
+		$campaign = $this->provider_draft_campaign();
+		$requests = count( $this->requests );
+		$consent  = new \CampaignBridge\Services\Campaign\Audience_Consent_Policy();
+		self::assertTrue( $consent->save( 'mailchimp', '', false, $consent->confirmation_token( 'mailchimp' ) ) );
+		self::assertSame( 400, $this->test_send( $campaign['id'], array( 'qa@example.com' ), 'no-permission' )->get_status() );
+		self::assertCount( $requests, $this->requests );
 	}
 
 	public function test_provider_draft_is_tested_through_mailchimp_and_replays(): void {

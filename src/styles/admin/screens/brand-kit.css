@@ -1,60 +1,30 @@
 @import '@wordpress/dataviews/build-style/style.css';
 
 .campaignbridge-brand-kit {
-  --cb-brand-soft: #eef7ff;
   --cb-brand-line: #d7e2ef;
   display: grid;
   gap: 16px;
-  padding-top: 16px;
 
   > .notice {
     margin: 0;
   }
 
   &__overview {
-    display: grid;
-    grid-template-columns: minmax(0, 3.15fr) minmax(260px, 1fr);
-    gap: 16px;
-  }
-
-  &__hero {
-    display: grid;
-    grid-template-columns: auto minmax(280px, 1fr) minmax(230px, 0.8fr);
+    display: flex;
+    flex-wrap: wrap;
     align-items: center;
-    gap: 18px;
-    min-height: 148px;
-    padding: 14px 20px;
-    background: linear-gradient(115deg, var(--cb-brand-soft), #fff 78%);
-    border-color: #cfe1f6;
-  }
+    justify-content: space-between;
+    gap: 16px 24px;
+    padding: 18px 20px;
 
-  &__hero-icon {
-    width: 52px;
-    height: 52px;
-    align-self: start;
-    margin-top: 2px;
-    border: 1px solid #cfe1f6;
-    background: #e3f1ff;
-
-    .dashicons {
-      width: 27px;
-      height: 27px;
-      font-size: 27px;
-    }
-  }
-
-  &__hero-copy {
     h2 {
-      margin: 0 0 6px;
-      font-size: 18px;
-      line-height: 1.3;
+      margin: 0 0 4px;
+      font-size: 16px;
     }
 
     p {
-      max-width: 620px;
       margin: 0;
       color: var(--cb-admin-muted);
-      line-height: 1.5;
     }
   }
 
@@ -62,135 +32,10 @@
     display: flex;
     flex-wrap: wrap;
     gap: 8px;
-    margin-top: 12px;
   }
 
   &__action {
     margin: 0;
-  }
-
-  &__email-sample {
-    box-sizing: border-box;
-    width: 100%;
-    max-width: 248px;
-    min-height: 126px;
-    justify-self: end;
-    padding: 0 12px 11px;
-    border: 1px solid #dbe3ee;
-    border-radius: 6px;
-    background: #fff;
-    box-shadow: 0 10px 28px rgb(30 70 110 / 12%);
-  }
-
-  &__sample-bar {
-    display: flex;
-    gap: 4px;
-    height: 20px;
-    align-items: center;
-    margin-inline: -6px;
-
-    i {
-      width: 6px;
-      height: 6px;
-      border-radius: 50%;
-      background: #f05252;
-    }
-
-    i:nth-child(2) {
-      background: #f3b51b;
-    }
-
-    i:nth-child(3) {
-      background: #2fbd66;
-    }
-  }
-
-  &__sample-body {
-    display: flex;
-    align-items: flex-start;
-    gap: 8px;
-    color: var(--cb-admin-ink);
-
-    > .dashicons {
-      width: 22px;
-      height: 22px;
-      padding: 4px;
-      border-radius: 50%;
-      color: #fff;
-      background: var(--cb-admin-primary);
-      font-size: 18px;
-    }
-
-    small,
-    strong {
-      display: block;
-    }
-
-    small {
-      margin-bottom: 4px;
-      font-size: 10px;
-      font-weight: 600;
-    }
-
-    strong {
-      max-width: 150px;
-      font-size: 14px;
-      line-height: 1.1;
-    }
-  }
-
-  &__sample-line {
-    display: block;
-    width: 68%;
-    height: 6px;
-    margin: 8px 0 0 38px;
-    border-radius: 999px;
-    background: #d7dee8;
-
-    &--short {
-      width: 45%;
-      margin-top: 5px;
-    }
-  }
-
-  &__email-sample > b {
-    display: inline-flex;
-    margin: 8px 0 0 38px;
-    padding: 6px 10px;
-    border-radius: 3px;
-    color: #fff;
-    background: var(--cb-admin-primary);
-    font-size: 9px;
-  }
-
-  &__tip {
-    display: flex;
-    align-items: flex-start;
-    gap: 14px;
-    padding: 21px 19px;
-    border-color: #cfe1f6;
-    background: linear-gradient(135deg, #f7fbff, #edf7ff);
-
-    .cb-admin-icon-disc {
-      flex: 0 0 38px;
-      width: 38px;
-      height: 38px;
-    }
-
-    h3 {
-      margin: 1px 0 8px;
-      font-size: 15px;
-    }
-
-    p {
-      margin: 0 0 14px;
-      color: var(--cb-admin-muted);
-      line-height: 1.55;
-    }
-
-    a {
-      font-weight: 600;
-    }
   }
 
   &__dataviews {
@@ -491,34 +336,8 @@
   }
 }
 
-@media (max-width: 1100px) {
-  .campaignbridge-brand-kit {
-    &__overview {
-      grid-template-columns: 1fr;
-    }
-
-    &__tip {
-      align-items: center;
-    }
-  }
-}
-
 @media (max-width: 782px) {
   .campaignbridge-brand-kit {
-    &__hero {
-      grid-template-columns: auto 1fr;
-      padding: 18px;
-    }
-
-    &__email-sample {
-      display: none;
-    }
-
-    &__hero-icon {
-      width: 48px;
-      height: 48px;
-    }
-
     &__section-header {
       flex-wrap: wrap;
 

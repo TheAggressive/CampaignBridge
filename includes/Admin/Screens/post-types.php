@@ -31,11 +31,11 @@ foreach ( $campaignbridge_post_types as $post_type_key => $info ) {
 // Available post types and enabled types are loaded by the controller
 // Create the form using the Form API.
 $form = Form::make( 'post_types' )
-	->description( 'Select which public post types can be used in CampaignBridge.' )
+	->description( __( 'Only published content from enabled post types can be included in email templates.', 'campaignbridge' ) )
 	->repeater( 'included_post_types', $options, $campaignbridge_enabled_types )->group()->switch()
 	->save_to_options( 'campaignbridge_' )
-	->success( 'Post types configuration saved successfully!' )
-	->submit( 'Save Post Types' );
+	->success( __( 'Post types configuration saved successfully!', 'campaignbridge' ) )
+	->submit( __( 'Save Post Types', 'campaignbridge' ) );
 ?>
 
 <div class="campaignbridge-post-types">
@@ -52,20 +52,8 @@ $form = Form::make( 'post_types' )
 				$form->render();
 				?>
 
-				<p class="campaignbridge-post-types__help-text">
-					<?php esc_html_e( 'Unchecked types will be unavailable when selecting posts.', 'campaignbridge' ); ?>
-				</p>
 			</div>
 		</div>
 
-		<!-- Usage Information Section -->
-		<div class="cb-admin-notice cb-admin-notice--info campaignbridge-post-types__info-section">
-			<div class="campaignbridge-post-types__info-content">
-				<h3><?php esc_html_e( 'Usage Information', 'campaignbridge' ); ?></h3>
-				<p>
-					<?php esc_html_e( 'Enabled post types will be available when creating email campaigns. Only published posts from enabled post types can be included in campaigns.', 'campaignbridge' ); ?>
-				</p>
-			</div>
-		</div>
 	</div>
 </div>
