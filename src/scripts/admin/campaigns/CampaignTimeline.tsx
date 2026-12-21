@@ -123,39 +123,46 @@ export function CampaignTimeline({
       {attempts && attempts.length > 0 && (
         <>
           <h4>{__('Delivery attempts', 'campaignbridge')}</h4>
-          <table className='widefat striped campaignbridge-campaigns__attempts'>
-            <thead>
-              <tr>
-                <th scope='col'>{__('Request', 'campaignbridge')}</th>
-                <th scope='col'>{__('Outcome', 'campaignbridge')}</th>
-                <th scope='col'>{__('Started', 'campaignbridge')}</th>
-                <th scope='col'>{__('Last update', 'campaignbridge')}</th>
-                <th scope='col'>{__('Provider ID', 'campaignbridge')}</th>
-              </tr>
-            </thead>
-            <tbody>
-              {attempts.map(attempt => (
-                <tr
-                  key={attempt.id}
-                  className={`campaignbridge-campaigns__attempt--${attempt.status}`}
-                >
-                  <td>{operationLabel(attempt.operation)}</td>
-                  <td>{attemptStatusLabel(attempt.status)}</td>
-                  <td>
-                    <time dateTime={attempt.created_at}>
-                      {new Date(attempt.created_at).toLocaleString()}
-                    </time>
-                  </td>
-                  <td>
-                    <time dateTime={attempt.updated_at}>
-                      {new Date(attempt.updated_at).toLocaleString()}
-                    </time>
-                  </td>
-                  <td>{attempt.remote_correlation ?? '—'}</td>
+          <div
+            className='campaignbridge-campaigns__attempts-scroll'
+            role='region'
+            aria-label={__('Delivery attempts', 'campaignbridge')}
+            tabIndex={0}
+          >
+            <table className='widefat striped campaignbridge-campaigns__attempts'>
+              <thead>
+                <tr>
+                  <th scope='col'>{__('Request', 'campaignbridge')}</th>
+                  <th scope='col'>{__('Outcome', 'campaignbridge')}</th>
+                  <th scope='col'>{__('Started', 'campaignbridge')}</th>
+                  <th scope='col'>{__('Last update', 'campaignbridge')}</th>
+                  <th scope='col'>{__('Provider ID', 'campaignbridge')}</th>
                 </tr>
-              ))}
-            </tbody>
-          </table>
+              </thead>
+              <tbody>
+                {attempts.map(attempt => (
+                  <tr
+                    key={attempt.id}
+                    className={`campaignbridge-campaigns__attempt--${attempt.status}`}
+                  >
+                    <td>{operationLabel(attempt.operation)}</td>
+                    <td>{attemptStatusLabel(attempt.status)}</td>
+                    <td>
+                      <time dateTime={attempt.created_at}>
+                        {new Date(attempt.created_at).toLocaleString()}
+                      </time>
+                    </td>
+                    <td>
+                      <time dateTime={attempt.updated_at}>
+                        {new Date(attempt.updated_at).toLocaleString()}
+                      </time>
+                    </td>
+                    <td>{attempt.remote_correlation ?? '—'}</td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
         </>
       )}
     </section>

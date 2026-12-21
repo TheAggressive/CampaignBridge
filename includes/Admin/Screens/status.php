@@ -18,8 +18,8 @@ $plugin_info = $screen ? $screen->get( 'plugin_info', array() ) : array();
 $encryption  = $screen ? $screen->get( 'encryption', array() ) : array();
 $health      = $screen ? $screen->get( 'health', array() ) : array();
 
-$campaignbridge_yes_no      = static fn ( $value ): string => true === $value ? __( 'Yes', 'campaignbridge' ) : __( 'No', 'campaignbridge' );
-$campaignbridge_state_names = array(
+$campaignbridge_yes_no          = static fn ( $value ): string => true === $value ? __( 'Yes', 'campaignbridge' ) : __( 'No', 'campaignbridge' );
+$campaignbridge_state_names     = array(
 	'draft'            => __( 'Draft', 'campaignbridge' ),
 	'ready_for_review' => __( 'Ready for review', 'campaignbridge' ),
 	'approved'         => __( 'Approved', 'campaignbridge' ),
@@ -32,9 +32,24 @@ $campaignbridge_state_names = array(
 	'unknown'          => __( 'Needs reconciliation', 'campaignbridge' ),
 	'archived'         => __( 'Archived', 'campaignbridge' ),
 );
-$campaignbridge_jobs        = is_array( $health['jobs'] ?? null ) ? $health['jobs'] : array();
-$campaignbridge_job_counts  = is_array( $campaignbridge_jobs['counts'] ?? null ) ? $campaignbridge_jobs['counts'] : array();
-$campaignbridge_verified_at = is_string( $health['last_verified_at'] ?? null ) ? strtotime( $health['last_verified_at'] ) : false;
+$campaignbridge_jobs            = is_array( $health['jobs'] ?? null ) ? $health['jobs'] : array();
+$campaignbridge_job_counts      = is_array( $campaignbridge_jobs['counts'] ?? null ) ? $campaignbridge_jobs['counts'] : array();
+$campaignbridge_verified_at     = is_string( $health['last_verified_at'] ?? null ) ? strtotime( $health['last_verified_at'] ) : false;
+$campaignbridge_campaign_total  = (int) ( $health['campaign_total'] ?? 0 );
+$campaignbridge_campaign_states = is_array( $health['campaign_states'] ?? null ) ? $health['campaign_states'] : array();
+$campaignbridge_waiting         = (int) ( $campaignbridge_job_counts['queued'] ?? 0 ) + (int) ( $campaignbridge_job_counts['claimed'] ?? 0 );
+$campaignbridge_stopped         = (int) ( $campaignbridge_job_counts['failed'] ?? 0 ) + (int) ( $campaignbridge_job_counts['dead'] ?? 0 );
+$campaignbridge_overdue         = (int) ( $campaignbridge_jobs['overdue'] ?? 0 ) + (int) ( $campaignbridge_jobs['expired_leases'] ?? 0 );
+$campaignbridge_checks          = array_filter(
+	is_array( $health['checks'] ?? null ) ? $health['checks'] : array(),
+	static fn ( $check ): bool => is_array( $check ) && 'good' !== ( $check['status'] ?? '' )
+);
+$campaignbridge_metrics         = array(
+	array( __( 'Total campaigns', 'campaignbridge' ), $campaignbridge_campaign_total, 'dashicons-email-alt2', 'neutral' ),
+	array( __( 'Ready for review', 'campaignbridge' ), (int) ( $campaignbridge_campaign_states['ready_for_review'] ?? 0 ), 'dashicons-visibility', 'warning' ),
+	array( __( 'Sent', 'campaignbridge' ), (int) ( $campaignbridge_campaign_states['sent'] ?? 0 ), 'dashicons-yes-alt', 'success' ),
+	array( __( 'Background jobs waiting', 'campaignbridge' ), $campaignbridge_waiting, 'dashicons-clock', 'neutral' ),
+);
 
 $key_sources       = array(
 	'external' => __( 'Defined outside the database (CAMPAIGNBRIDGE_ENCRYPTION_KEY)', 'campaignbridge' ),
@@ -55,18 +70,32 @@ if ( $screen ) {
 
 <div class="campaignbridge-status">
 	<div class="campaignbridge-status__content">
-		<!-- CampaignBridge Health Section -->
-		<div class="cb-admin-card campaignbridge-status__section campaignbridge-status__health">
+		<section class="campaignbridge-status__metrics" aria-label="<?php esc_attr_e( 'Campaign and job totals', 'campaignbridge' ); ?>">
+			<?php foreach ( $campaignbridge_metrics as $campaignbridge_metric ) : ?>
+				<div class="cb-admin-card campaignbridge-status__metric">
+					<span class="campaignbridge-status__metric-icon campaignbridge-status__metric-icon--<?php echo esc_attr( $campaignbridge_metric[3] ); ?>"><span class="dashicons <?php echo esc_attr( $campaignbridge_metric[2] ); ?>" aria-hidden="true"></span></span>
+					<span class="campaignbridge-status__metric-label"><?php echo esc_html( $campaignbridge_metric[0] ); ?></span>
+					<strong><?php echo esc_html( number_format_i18n( $campaignbridge_metric[1] ) ); ?></strong>
+				</div>
+			<?php endforeach; ?>
+		</section>
+
+		<section class="cb-admin-card campaignbridge-status__section campaignbridge-status__health" aria-labelledby="campaignbridge-health-heading">
 			<div class="cb-admin-card__header campaignbridge-status__section-header">
-				<h2><?php esc_html_e( 'CampaignBridge Health', 'campaignbridge' ); ?></h2>
+				<span class="dashicons dashicons-heart" aria-hidden="true"></span>
+				<div>
+					<h2 id="campaignbridge-health-heading"><?php esc_html_e( 'CampaignBridge Health', 'campaignbridge' ); ?></h2>
+					<p><?php esc_html_e( 'Connection, storage and delivery readiness.', 'campaignbridge' ); ?></p>
+				</div>
+				<?php if ( array() !== $campaignbridge_checks ) : ?>
+					<span class="cb-admin-badge cb-admin-badge--warning"><?php echo esc_html( sprintf( /* translators: %d: number of health checks needing attention. */ _n( '%d issue', '%d issues', count( $campaignbridge_checks ), 'campaignbridge' ), count( $campaignbridge_checks ) ) ); ?></span>
+				<?php elseif ( true === ( $health['schema_current'] ?? null ) ) : ?>
+					<span class="cb-admin-badge cb-admin-badge--success"><?php esc_html_e( 'Checks passed', 'campaignbridge' ); ?></span>
+				<?php endif; ?>
 			</div>
 
-			<?php foreach ( ( is_array( $health['checks'] ?? null ) ? $health['checks'] : array() ) as $campaignbridge_check ) : ?>
-				<?php
-				if ( ! is_array( $campaignbridge_check ) || 'good' === ( $campaignbridge_check['status'] ?? '' ) ) {
-					continue; }
-				?>
-				<div class="notice <?php echo esc_attr( 'critical' === ( $campaignbridge_check['status'] ?? '' ) ? 'notice-error' : 'notice-warning' ); ?> inline">
+			<?php foreach ( $campaignbridge_checks as $campaignbridge_check ) : ?>
+				<div class="cb-admin-notice <?php echo esc_attr( 'critical' === ( $campaignbridge_check['status'] ?? '' ) ? 'cb-admin-notice--error' : 'cb-admin-notice--warning' ); ?>">
 					<p><strong><?php echo esc_html( (string) ( $campaignbridge_check['label'] ?? '' ) ); ?></strong></p>
 					<?php echo wp_kses_post( (string) ( $campaignbridge_check['description'] ?? '' ) ); ?>
 					<?php echo wp_kses_post( (string) ( $campaignbridge_check['actions'] ?? '' ) ); ?>
@@ -114,37 +143,41 @@ if ( $screen ) {
 					<strong><?php esc_html_e( 'Published templates:', 'campaignbridge' ); ?></strong>
 					<span><?php echo esc_html( number_format_i18n( (int) ( $health['published_templates'] ?? 0 ) ) ); ?></span>
 				</div>
+			</div>
+		</section>
 
-				<div class="campaignbridge-status__info-item">
-					<strong><?php esc_html_e( 'Campaigns:', 'campaignbridge' ); ?></strong>
-					<span><?php echo esc_html( number_format_i18n( (int) ( $health['campaign_total'] ?? 0 ) ) ); ?></span>
-				</div>
-
+		<section class="cb-admin-card campaignbridge-status__section campaignbridge-status__flow" aria-labelledby="campaignbridge-flow-heading">
+			<div class="cb-admin-card__header campaignbridge-status__section-header">
+				<span class="dashicons dashicons-chart-bar" aria-hidden="true"></span>
+				<div><h2 id="campaignbridge-flow-heading"><?php esc_html_e( 'Campaign states', 'campaignbridge' ); ?></h2><p><?php esc_html_e( 'Distribution across the campaign lifecycle.', 'campaignbridge' ); ?></p></div>
+			</div>
+			<div class="campaignbridge-status__distribution">
 				<?php foreach ( $campaignbridge_state_names as $campaignbridge_state => $campaignbridge_state_name ) : ?>
-					<?php if ( isset( $health['campaign_states'][ $campaignbridge_state ] ) ) : ?>
-						<div class="campaignbridge-status__info-item">
-							<strong><?php echo esc_html( $campaignbridge_state_name ); ?>:</strong>
-							<span><?php echo esc_html( number_format_i18n( (int) $health['campaign_states'][ $campaignbridge_state ] ) ); ?></span>
+					<?php if ( isset( $campaignbridge_campaign_states[ $campaignbridge_state ] ) ) : ?>
+						<div class="campaignbridge-status__distribution-row">
+							<span><?php echo esc_html( $campaignbridge_state_name ); ?></span>
+							<meter class="campaignbridge-status__meter campaignbridge-status__meter--<?php echo esc_attr( $campaignbridge_state ); ?>" min="0" max="<?php echo esc_attr( (string) max( 1, $campaignbridge_campaign_total ) ); ?>" value="<?php echo esc_attr( (string) (int) $campaignbridge_campaign_states[ $campaignbridge_state ] ); ?>" aria-hidden="true"></meter>
+							<strong><?php echo esc_html( number_format_i18n( (int) $campaignbridge_campaign_states[ $campaignbridge_state ] ) ); ?></strong>
 						</div>
 					<?php endif; ?>
 				<?php endforeach; ?>
-
-				<div class="campaignbridge-status__info-item">
-					<strong><?php esc_html_e( 'Background jobs waiting:', 'campaignbridge' ); ?></strong>
-					<span><?php echo esc_html( number_format_i18n( (int) ( $campaignbridge_job_counts['queued'] ?? 0 ) + (int) ( $campaignbridge_job_counts['claimed'] ?? 0 ) ) ); ?></span>
-				</div>
-
-				<div class="campaignbridge-status__info-item">
-					<strong><?php esc_html_e( 'Background jobs that stopped:', 'campaignbridge' ); ?></strong>
-					<span><?php echo esc_html( number_format_i18n( (int) ( $campaignbridge_job_counts['failed'] ?? 0 ) + (int) ( $campaignbridge_job_counts['dead'] ?? 0 ) ) ); ?></span>
-				</div>
-
-				<div class="campaignbridge-status__info-item">
-					<strong><?php esc_html_e( 'Overdue background jobs:', 'campaignbridge' ); ?></strong>
-					<span><?php echo esc_html( number_format_i18n( (int) ( $campaignbridge_jobs['overdue'] ?? 0 ) + (int) ( $campaignbridge_jobs['expired_leases'] ?? 0 ) ) ); ?></span>
-				</div>
+				<?php if ( array() === $campaignbridge_campaign_states ) : ?>
+					<p><?php esc_html_e( 'No campaign state data available.', 'campaignbridge' ); ?></p>
+				<?php endif; ?>
 			</div>
-		</div>
+		</section>
+
+		<section class="cb-admin-card campaignbridge-status__section campaignbridge-status__jobs" aria-labelledby="campaignbridge-jobs-heading">
+			<div class="cb-admin-card__header campaignbridge-status__section-header">
+				<span class="dashicons dashicons-clock" aria-hidden="true"></span>
+				<div><h2 id="campaignbridge-jobs-heading"><?php esc_html_e( 'Background processing', 'campaignbridge' ); ?></h2><p><?php esc_html_e( 'Queued work and jobs that may need recovery.', 'campaignbridge' ); ?></p></div>
+			</div>
+			<div class="campaignbridge-status__job-grid">
+				<div><span><?php esc_html_e( 'Waiting', 'campaignbridge' ); ?></span><strong><?php echo esc_html( number_format_i18n( $campaignbridge_waiting ) ); ?></strong></div>
+				<div><span><?php esc_html_e( 'Stopped', 'campaignbridge' ); ?></span><strong class="<?php echo esc_attr( $campaignbridge_stopped > 0 ? 'campaignbridge-status__number--attention' : '' ); ?>"><?php echo esc_html( number_format_i18n( $campaignbridge_stopped ) ); ?></strong></div>
+				<div><span><?php esc_html_e( 'Overdue', 'campaignbridge' ); ?></span><strong class="<?php echo esc_attr( $campaignbridge_overdue > 0 ? 'campaignbridge-status__number--attention' : '' ); ?>"><?php echo esc_html( number_format_i18n( $campaignbridge_overdue ) ); ?></strong></div>
+			</div>
+		</section>
 
 		<!-- System Information Section -->
 		<div class="cb-admin-card campaignbridge-status__section">

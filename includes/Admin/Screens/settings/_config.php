@@ -8,11 +8,11 @@
 return array(
 	// Page configuration.
 	'menu_title'     => __( 'Settings', 'campaignbridge' ),
-	'page_title'     => __( 'CampaignBridge Settings', 'campaignbridge' ),
+	'page_title'     => __( 'Settings', 'campaignbridge' ),
+	'description'    => __( 'Configure your email defaults, brand, provider connections, and delivery policies.', 'campaignbridge' ),
 	'capability'     => \CampaignBridge\Core\Capabilities::MANAGE,
 	'position'       => 10,
 	'product_header' => true,
-	'show_journey'   => true,
 	'assets'         => array(
 		'asset_styles' => array(
 			'campaignbridge-settings' => 'dist/styles/admin/screens/settings.asset.php',

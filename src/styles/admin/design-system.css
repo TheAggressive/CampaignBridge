@@ -6,32 +6,209 @@
  */
 
 .cb-admin-screen {
-  --cb-admin-primary: var(--brand-primary, #0867e8);
-  --cb-admin-primary-hover: var(--brand-primary-hover, #0759c7);
-  --cb-admin-ink: var(--color-foreground, #101828);
-  --cb-admin-muted: var(--color-muted-foreground, #58677e);
-  --cb-admin-border: var(--color-border, #dce3ec);
-  --cb-admin-surface: var(--color-background, #fff);
-  --cb-admin-radius: var(--border-radius-lg, 8px);
+  --cb-admin-primary: #006f7b;
+  --cb-admin-primary-hover: #005560;
+  --cb-admin-accent: #0fafc4;
+  --cb-admin-tint: #e6f5f6;
+  --brand-primary: var(--cb-admin-primary);
+  --brand-primary-hover: var(--cb-admin-primary-hover);
+  --brand-primary-muted: var(--cb-admin-tint);
+  --color-primary: var(--cb-admin-primary);
+  --color-ring: var(--cb-admin-primary);
+  --focus-ring-color: #008b9a;
+  --cb-admin-navy: #102b3e;
+  --wp-admin-theme-color: var(--cb-admin-primary);
+  --wp-admin-theme-color-darker-10: var(--cb-admin-primary-hover);
+  --wp-admin-theme-color-darker-20: #00434d;
+  --wp-components-color-accent: var(--cb-admin-primary);
+  --wp-components-color-accent-darker-10: var(--cb-admin-primary-hover);
+  --wp-components-color-accent-darker-20: var(--wp-admin-theme-color-darker-20);
+  --cb-admin-ink: #152c40;
+  --cb-admin-muted: #526677;
+  --cb-admin-border: #d8e3eb;
+  --cb-admin-surface: #fff;
+  --cb-admin-radius: 12px;
   color: var(--cb-admin-ink);
+  max-width: 1680px;
+  margin: 20px 20px 28px 0;
+  font-size: 14px;
+  line-height: 1.55;
+}
+
+#wpcontent:has(.cb-admin-screen) {
+  background: #f3f6f8;
+}
+
+.cb-admin-screen :is(input, textarea)::placeholder {
+  color: var(--cb-admin-muted);
+  opacity: 1;
 }
 
 .cb-admin-product-header {
-  border-bottom: 0;
+  overflow: hidden;
+  margin-bottom: 24px;
+  border-radius: 16px;
+  color: #fff;
+  background: linear-gradient(115deg, #102b3e 12%, #16465a 100%);
+  box-shadow: 0 6px 18px rgb(16 43 62 / 10%);
+}
+
+.campaignbridge-product-header__bar {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12px 28px;
+  align-items: center;
+  justify-content: space-between;
+  border-bottom: 1px solid rgb(255 255 255 / 14%);
+  padding: 17px 26px;
+}
+
+.campaignbridge-product-header__logo {
+  /* The supplied logotype has transparent canvas around its artwork. */
+  --cb-logo-height: 64px;
+  display: block;
+  width: auto;
+  height: var(--cb-logo-height);
+  margin: calc(var(--cb-logo-height) * -0.2393) 0
+    calc(var(--cb-logo-height) * -0.2394) calc(var(--cb-logo-height) * -0.3277);
+}
+
+.campaignbridge-product-header__nav {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 5px;
+  align-items: center;
+
+  a {
+    display: inline-flex;
+    align-items: center;
+    gap: 7px;
+    min-height: 40px;
+    padding: 0 13px;
+    color: #d4e4eb;
+    border: 1px solid transparent;
+    border-radius: 8px;
+    text-decoration: none;
+    font-size: 13px;
+    font-weight: 500;
+  }
+
+  a .dashicons {
+    width: 17px;
+    height: 17px;
+    font-size: 17px;
+  }
+
+  a:hover,
+  a:focus-visible {
+    background: rgb(255 255 255 / 12%);
+    color: #fff;
+  }
+
+  a[aria-current='page'] {
+    background: rgb(15 175 196 / 19%);
+    border-color: rgb(67 211 225 / 42%);
+    color: #b4f3f7;
+    font-weight: 650;
+  }
+}
+
+.campaignbridge-product-header__heading {
+  position: relative;
+  padding: 24px 26px 29px;
+
+  h1 {
+    margin: 0;
+    padding: 0;
+    color: #fff;
+    font-size: clamp(28px, 3vw, 36px);
+    line-height: 1.2;
+    font-weight: 650;
+    letter-spacing: -0.035em;
+  }
+
+  p {
+    margin: 8px 0 0;
+    color: #c5dce6;
+    font-size: 14px;
+    max-width: 68ch;
+  }
+}
+
+@media (max-width: 782px) {
+  .cb-admin-screen {
+    margin-right: 10px;
+  }
+
+  .campaignbridge-product-header__bar {
+    padding: 14px 16px;
+    gap: 16px;
+  }
+
+  .campaignbridge-product-header__nav {
+    width: 100%;
+    gap: 4px;
+  }
+
+  .campaignbridge-product-header__nav a {
+    min-height: 36px;
+    padding-inline: 8px;
+    font-size: 12px;
+  }
+
+  .campaignbridge-product-header__nav a .dashicons {
+    width: 14px;
+    height: 14px;
+    font-size: 14px;
+  }
+
+  .campaignbridge-product-header__heading {
+    padding: 18px 16px 22px;
+  }
 }
 
 .cb-admin-card {
   border: 1px solid var(--cb-admin-border);
   border-radius: var(--cb-admin-radius);
   background: var(--cb-admin-surface);
-  box-shadow: var(--shadow-sm, 0 1px 2px rgb(16 24 40 / 5%));
+  box-shadow: 0 2px 5px rgb(16 43 62 / 4%);
 }
 
 .cb-admin-card__header {
   display: flex;
   align-items: flex-start;
   gap: var(--spacing-md, 12px);
-  padding: var(--spacing-lg, 16px);
+  padding: 20px 22px 16px;
+
+  h2,
+  h3 {
+    margin: 0;
+    color: var(--cb-admin-ink);
+    font-size: 17px;
+    line-height: 1.4;
+    font-weight: 650;
+    letter-spacing: -0.015em;
+  }
+
+  p {
+    margin: 4px 0 0;
+    color: var(--cb-admin-muted);
+    font-size: 13px;
+    line-height: 1.55;
+  }
+
+  > .dashicons {
+    display: grid;
+    flex-shrink: 0;
+    place-items: center;
+    width: 36px;
+    height: 36px;
+    margin: 0;
+    border-radius: 9px;
+    background: var(--cb-admin-tint);
+    color: var(--cb-admin-primary);
+    font-size: 19px;
+  }
 }
 
 .cb-admin-card__footer {
@@ -100,7 +277,7 @@ a.cb-admin-action-row:focus-visible .cb-admin-icon-disc {
   justify-content: center;
   gap: var(--spacing-sm, 8px);
   min-height: var(--height-button-md, 36px);
-  border-radius: var(--border-radius-md, 6px);
+  border-radius: 8px;
   line-height: 1.2;
 }
 
@@ -127,6 +304,7 @@ a.cb-admin-action-row:focus-visible .cb-admin-icon-disc {
   ) {
   box-sizing: border-box;
   border-radius: var(--border-radius-md, 6px);
+  font-size: 14px;
 }
 
 .cb-admin-screen
@@ -172,6 +350,31 @@ a.cb-admin-action-row:focus-visible .cb-admin-icon-disc {
   color: var(--cb-admin-muted);
   font-size: var(--font-size-xs, 12px);
   line-height: 1.45;
+}
+
+/* Product-scoped primary actions, including Gutenberg controls. */
+.cb-admin-screen
+  :is(.button-primary, .components-button.is-primary):not(:disabled) {
+  border-color: var(--cb-admin-primary);
+  background: var(--cb-admin-primary);
+  color: #fff;
+  font-weight: 600;
+  box-shadow: none;
+}
+
+.cb-admin-screen .components-button.is-primary:hover:not(:disabled) {
+  background: var(--cb-admin-primary-hover);
+  color: #fff;
+}
+
+.cb-admin-screen .components-button.is-secondary:not(:disabled) {
+  border-color: var(--cb-admin-primary);
+  color: var(--cb-admin-primary);
+  box-shadow: inset 0 0 0 1px var(--cb-admin-primary);
+}
+
+.cb-admin-screen .components-button.is-link {
+  color: var(--cb-admin-primary);
 }
 
 /* Button interaction states */

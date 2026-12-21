@@ -91,54 +91,28 @@ $campaignbridge_restored = isset( $_GET['restored'] ) ? sanitize_text_field( wp_
 		</div>
 	<?php endif; ?>
 
-	<div class="campaignbridge-brand-kit__overview">
-		<section class="cb-admin-card campaignbridge-brand-kit__hero">
-			<div class="cb-admin-icon-disc campaignbridge-brand-kit__hero-icon" aria-hidden="true">
-				<span class="dashicons dashicons-art"></span>
-			</div>
-			<div class="campaignbridge-brand-kit__hero-copy">
-				<h2><?php esc_html_e( 'Your email brand, everywhere you send', 'campaignbridge' ); ?></h2>
-				<p><?php esc_html_e( 'These settings control the colors, typography, and logo used in your email templates. Changes are available when creating new templates, and theme brand settings can be imported at any time.', 'campaignbridge' ); ?></p>
-				<div class="campaignbridge-brand-kit__actions">
-					<form method="post" class="campaignbridge-brand-kit__action">
-						<?php wp_nonce_field( 'campaignbridge_import_brand' ); ?>
-						<button type="submit" name="import_brand_kit" value="1" class="button button-primary">
-							<span class="dashicons dashicons-upload" aria-hidden="true"></span>
-							<?php esc_html_e( 'Import from theme', 'campaignbridge' ); ?>
-						</button>
-					</form>
-					<form method="post" class="campaignbridge-brand-kit__action">
-						<?php wp_nonce_field( 'campaignbridge_restore_brand' ); ?>
-						<button type="submit" name="restore_brand_kit" value="1" class="button">
-							<span class="dashicons dashicons-image-rotate" aria-hidden="true"></span>
-							<?php esc_html_e( 'Restore defaults', 'campaignbridge' ); ?>
-						</button>
-					</form>
-				</div>
-			</div>
-			<div class="campaignbridge-brand-kit__email-sample" aria-hidden="true">
-				<div class="campaignbridge-brand-kit__sample-bar"><i></i><i></i><i></i></div>
-				<div class="campaignbridge-brand-kit__sample-body">
-					<span class="dashicons dashicons-email-alt"></span>
-					<div><small><?php esc_html_e( 'Your Brand', 'campaignbridge' ); ?></small><strong><?php esc_html_e( 'A bigger audience starts here', 'campaignbridge' ); ?></strong></div>
-				</div>
-				<span class="campaignbridge-brand-kit__sample-line"></span>
-				<span class="campaignbridge-brand-kit__sample-line campaignbridge-brand-kit__sample-line--short"></span>
-				<b><?php esc_html_e( 'Read our latest update', 'campaignbridge' ); ?></b>
-			</div>
-		</section>
-
-		<aside class="cb-admin-card campaignbridge-brand-kit__tip">
-			<div class="cb-admin-icon-disc" aria-hidden="true"><span class="dashicons dashicons-lightbulb"></span></div>
-			<div>
-				<h3><?php esc_html_e( 'Pro tip', 'campaignbridge' ); ?></h3>
-				<p><?php esc_html_e( 'Start with colors and the Site Logo from your WordPress theme, then fine-tune your email look here.', 'campaignbridge' ); ?></p>
-				<a href="https://developer.wordpress.org/block-editor/how-to-guides/themes/global-settings-and-styles/" target="_blank" rel="noopener noreferrer">
-					<?php esc_html_e( 'Learn about theme styles', 'campaignbridge' ); ?> <span aria-hidden="true">→</span>
-				</a>
-			</div>
-		</aside>
-	</div>
+	<section class="cb-admin-card campaignbridge-brand-kit__overview">
+		<div>
+			<h2><?php esc_html_e( 'Brand kit', 'campaignbridge' ); ?></h2>
+			<p><?php esc_html_e( 'Set the colors and typography used in your email templates, or start with your active WordPress theme.', 'campaignbridge' ); ?></p>
+		</div>
+		<div class="campaignbridge-brand-kit__actions">
+			<form method="post" class="campaignbridge-brand-kit__action">
+				<?php wp_nonce_field( 'campaignbridge_import_brand' ); ?>
+				<button type="submit" name="import_brand_kit" value="1" class="button button-primary">
+					<span class="dashicons dashicons-upload" aria-hidden="true"></span>
+					<?php esc_html_e( 'Import from theme', 'campaignbridge' ); ?>
+				</button>
+			</form>
+			<form method="post" class="campaignbridge-brand-kit__action">
+				<?php wp_nonce_field( 'campaignbridge_restore_brand' ); ?>
+				<button type="submit" name="restore_brand_kit" value="1" class="button">
+					<span class="dashicons dashicons-image-rotate" aria-hidden="true"></span>
+					<?php esc_html_e( 'Restore defaults', 'campaignbridge' ); ?>
+				</button>
+			</form>
+		</div>
+	</section>
 
 	<div
 		id="campaignbridge-brand-kit-root"

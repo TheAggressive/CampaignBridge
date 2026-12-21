@@ -97,27 +97,6 @@ $form = Form::make( 'providers' )
 ?>
 
 <div class="campaignbridge-providers">
-	<section class="cb-admin-card campaignbridge-providers__hero" aria-labelledby="campaignbridge-providers-title">
-		<div class="campaignbridge-providers__flow" aria-hidden="true">
-			<span class="campaignbridge-providers__content-mark dashicons dashicons-wordpress"></span>
-			<span class="dashicons dashicons-arrow-right-alt"></span>
-			<span class="campaignbridge-providers__provider-mark dashicons dashicons-email-alt"></span>
-		</div>
-		<div>
-			<h2 id="campaignbridge-providers-title"><?php echo $campaignbridge_is_connected ? esc_html__( 'Your email provider is connected', 'campaignbridge' ) : esc_html__( 'Connect your email provider', 'campaignbridge' ); ?></h2>
-			<p><?php esc_html_e( 'Choose how CampaignBridge prepares email templates for delivery. Use the built-in HTML workflow or connect Mailchimp.', 'campaignbridge' ); ?></p>
-			<a class="button button-primary" href="#campaignbridge-provider-configuration"><?php echo $campaignbridge_is_connected ? esc_html__( 'Manage connection', 'campaignbridge' ) : esc_html__( 'Configure delivery', 'campaignbridge' ); ?></a>
-		</div>
-	</section>
-
-	<aside class="cb-admin-card campaignbridge-providers__status" aria-labelledby="campaignbridge-provider-status-title">
-		<header class="cb-admin-card__header"><span class="dashicons dashicons-admin-links"></span><div><h2 id="campaignbridge-provider-status-title"><?php esc_html_e( 'Delivery status', 'campaignbridge' ); ?></h2><p><?php esc_html_e( 'Your currently selected workflow.', 'campaignbridge' ); ?></p></div></header>
-		<div class="campaignbridge-providers__status-body">
-			<span class="campaignbridge-providers__status-icon <?php echo $campaignbridge_is_connected || ! $campaignbridge_is_mailchimp ? 'is-ready' : ''; ?>"><span class="dashicons <?php echo $campaignbridge_is_connected || ! $campaignbridge_is_mailchimp ? 'dashicons-yes-alt' : 'dashicons-marker'; ?>"></span></span>
-			<div><strong><?php echo $campaignbridge_is_mailchimp ? esc_html__( 'Mailchimp', 'campaignbridge' ) : esc_html__( 'HTML Email', 'campaignbridge' ); ?></strong><span><?php echo $campaignbridge_is_mailchimp ? esc_html( (string) $campaignbridge_mailchimp_status ) : esc_html__( 'Built in and always available', 'campaignbridge' ); ?></span></div>
-		</div>
-	</aside>
-
 	<main class="campaignbridge-providers__main">
 		<section id="campaignbridge-provider-configuration" class="cb-admin-card campaignbridge-providers__configuration" aria-labelledby="campaignbridge-provider-configuration-title">
 			<header class="cb-admin-card__header"><span class="dashicons dashicons-admin-settings"></span><div><h2 id="campaignbridge-provider-configuration-title"><?php esc_html_e( 'Provider configuration', 'campaignbridge' ); ?></h2><p><?php esc_html_e( 'Select a delivery method and securely store its connection details.', 'campaignbridge' ); ?></p></div><span class="cb-admin-badge <?php echo $campaignbridge_is_connected || ! $campaignbridge_is_mailchimp ? 'cb-admin-badge--success' : ''; ?>"><?php echo $campaignbridge_is_mailchimp ? ( $campaignbridge_is_connected ? esc_html__( 'Connected', 'campaignbridge' ) : esc_html__( 'Not connected', 'campaignbridge' ) ) : esc_html__( 'Ready', 'campaignbridge' ); ?></span></header>
@@ -179,17 +158,17 @@ $form = Form::make( 'providers' )
 			<a class="button" href="<?php echo esc_url( $campaignbridge_templates_url ); ?>"><?php esc_html_e( 'Manage templates', 'campaignbridge' ); ?></a>
 		</section>
 
-		<section class="campaignbridge-providers__available" aria-labelledby="campaignbridge-available-title">
-			<header><h2 id="campaignbridge-available-title"><?php esc_html_e( 'More providers', 'campaignbridge' ); ?></h2><p><?php esc_html_e( 'Additional integrations are planned but are not available yet.', 'campaignbridge' ); ?></p></header>
-			<div class="campaignbridge-providers__provider-grid">
-				<div class="cb-admin-card"><strong>Brevo</strong><span class="cb-admin-badge"><?php esc_html_e( 'Planned', 'campaignbridge' ); ?></span></div>
-				<div class="cb-admin-card"><strong>ConvertKit</strong><span class="cb-admin-badge"><?php esc_html_e( 'Planned', 'campaignbridge' ); ?></span></div>
-				<div class="cb-admin-card"><strong>MailerLite</strong><span class="cb-admin-badge"><?php esc_html_e( 'Planned', 'campaignbridge' ); ?></span></div>
-			</div>
-		</section>
 	</main>
 
 	<aside class="campaignbridge-providers__rail">
+		<section class="cb-admin-card campaignbridge-providers__status" aria-labelledby="campaignbridge-provider-status-title">
+			<header class="cb-admin-card__header"><span class="dashicons dashicons-admin-links"></span><div><h2 id="campaignbridge-provider-status-title"><?php esc_html_e( 'Delivery status', 'campaignbridge' ); ?></h2><p><?php esc_html_e( 'Your currently selected workflow.', 'campaignbridge' ); ?></p></div></header>
+			<div class="campaignbridge-providers__status-body">
+				<span class="campaignbridge-providers__status-icon <?php echo $campaignbridge_is_connected || ! $campaignbridge_is_mailchimp ? 'is-ready' : ''; ?>"><span class="dashicons <?php echo $campaignbridge_is_connected || ! $campaignbridge_is_mailchimp ? 'dashicons-yes-alt' : 'dashicons-marker'; ?>"></span></span>
+				<div><strong><?php echo $campaignbridge_is_mailchimp ? esc_html__( 'Mailchimp', 'campaignbridge' ) : esc_html__( 'HTML Email', 'campaignbridge' ); ?></strong><span><?php echo $campaignbridge_is_mailchimp ? esc_html( (string) $campaignbridge_mailchimp_status ) : esc_html__( 'Built in and always available', 'campaignbridge' ); ?></span></div>
+			</div>
+		</section>
+
 		<section class="cb-admin-card campaignbridge-providers__help" aria-labelledby="campaignbridge-provider-help-title">
 			<header class="cb-admin-card__header"><span class="dashicons dashicons-lightbulb"></span><div><h2 id="campaignbridge-provider-help-title"><?php esc_html_e( 'Provider help', 'campaignbridge' ); ?></h2><p><?php esc_html_e( 'Official resources for configuring Mailchimp.', 'campaignbridge' ); ?></p></div></header>
 			<a class="cb-admin-action-row" href="https://mailchimp.com/help/about-api-keys/" target="_blank" rel="noopener noreferrer"><span class="dashicons dashicons-admin-network"></span><span><strong><?php esc_html_e( 'Find your Mailchimp API key', 'campaignbridge' ); ?></strong><small><?php esc_html_e( 'Mailchimp account documentation', 'campaignbridge' ); ?></small></span><span class="dashicons dashicons-external"></span></a>

@@ -70,6 +70,17 @@ test('operators create a campaign from a template and archive it from the list',
     await expect(row).toHaveCount(1);
     await expect(row).toContainText('Draft');
     await expect(row).toContainText('HTML export');
+    const quickViews = screen.getByRole('group', {
+      name: 'Filter campaigns by status',
+    });
+    const drafts = quickViews.getByRole('button', { name: 'Drafts' });
+    await drafts.click();
+    await expect(drafts).toHaveAttribute('aria-pressed', 'true');
+    await expect(row).toBeVisible();
+    await quickViews.getByRole('button', { name: 'Archived' }).click();
+    await expect(row).toHaveCount(0);
+    await quickViews.getByRole('button', { name: 'All campaigns' }).click();
+    await expect(row).toBeVisible();
 
     const accessibility = await new AxeBuilder({ page })
       .include('#campaignbridge-campaigns-root')

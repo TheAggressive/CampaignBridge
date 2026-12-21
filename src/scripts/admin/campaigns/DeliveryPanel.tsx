@@ -196,67 +196,16 @@ export function DeliveryPanel({
   };
 
   return (
-    <section className='cb-admin-card campaignbridge-campaigns__delivery'>
+    <section
+      id='campaignbridge-delivery'
+      tabIndex={-1}
+      aria-labelledby='campaignbridge-delivery-heading'
+      className='cb-admin-card campaignbridge-campaigns__delivery'
+    >
       <div className='campaignbridge-campaigns__section-header'>
-        <h3>{__('Delivery', 'campaignbridge')}</h3>
-        <div className='campaignbridge-campaigns__actions'>
-          {can('create_provider_draft') && (
-            <Button
-              variant='primary'
-              onClick={handoff}
-              isBusy={busy === 'draft'}
-              disabled={busy !== null}
-              accessibleWhenDisabled
-            >
-              {sprintf(
-                /* translators: %s: provider name. */
-                __('Create %s draft', 'campaignbridge'),
-                providerName
-              )}
-            </Button>
-          )}
-          {can('test_send') && (
-            <Button variant='secondary' onClick={() => setDialog('test')}>
-              {__('Send a test', 'campaignbridge')}
-            </Button>
-          )}
-          {can('schedule') && (
-            <Button variant='secondary' onClick={() => setDialog('schedule')}>
-              {__('Schedule', 'campaignbridge')}
-            </Button>
-          )}
-          {can('unschedule') && (
-            <Button variant='secondary' onClick={() => setDialog('unschedule')}>
-              {__('Unschedule', 'campaignbridge')}
-            </Button>
-          )}
-          {can('send') && (
-            <Button
-              variant='primary'
-              isDestructive
-              onClick={() => setDialog('send')}
-            >
-              {__('Send now', 'campaignbridge')}
-            </Button>
-          )}
-          {can('reconcile') && (
-            <Button
-              variant='tertiary'
-              onClick={reconcile}
-              isBusy={busy === 'reconcile'}
-              disabled={busy !== null || waiting > 0}
-              accessibleWhenDisabled
-            >
-              {waiting > 0
-                ? sprintf(
-                    /* translators: %s: remaining wait as minutes:seconds. */
-                    __('Reconcile in %s', 'campaignbridge'),
-                    `${Math.floor(waiting / 60)}:${String(waiting % 60).padStart(2, '0')}`
-                  )
-                : __('Reconcile', 'campaignbridge')}
-            </Button>
-          )}
-        </div>
+        <h3 id='campaignbridge-delivery-heading'>
+          {__('Delivery', 'campaignbridge')}
+        </h3>
       </div>
 
       <div aria-live='polite'>
@@ -349,6 +298,65 @@ export function DeliveryPanel({
             )}
           </p>
         )}
+
+      <div className='campaignbridge-campaigns__actions'>
+        {can('create_provider_draft') && (
+          <Button
+            variant='primary'
+            onClick={handoff}
+            isBusy={busy === 'draft'}
+            disabled={busy !== null}
+            accessibleWhenDisabled
+          >
+            {sprintf(
+              /* translators: %s: provider name. */
+              __('Create %s draft', 'campaignbridge'),
+              providerName
+            )}
+          </Button>
+        )}
+        {can('test_send') && (
+          <Button variant='secondary' onClick={() => setDialog('test')}>
+            {__('Send a test', 'campaignbridge')}
+          </Button>
+        )}
+        {can('schedule') && (
+          <Button variant='secondary' onClick={() => setDialog('schedule')}>
+            {__('Schedule', 'campaignbridge')}
+          </Button>
+        )}
+        {can('unschedule') && (
+          <Button variant='secondary' onClick={() => setDialog('unschedule')}>
+            {__('Unschedule', 'campaignbridge')}
+          </Button>
+        )}
+        {can('send') && (
+          <Button
+            variant='primary'
+            isDestructive
+            onClick={() => setDialog('send')}
+          >
+            {__('Send now', 'campaignbridge')}
+          </Button>
+        )}
+        {can('reconcile') && (
+          <Button
+            variant='tertiary'
+            onClick={reconcile}
+            isBusy={busy === 'reconcile'}
+            disabled={busy !== null || waiting > 0}
+            accessibleWhenDisabled
+          >
+            {waiting > 0
+              ? sprintf(
+                  /* translators: %s: remaining wait as minutes:seconds. */
+                  __('Reconcile in %s', 'campaignbridge'),
+                  `${Math.floor(waiting / 60)}:${String(waiting % 60).padStart(2, '0')}`
+                )
+              : __('Reconcile', 'campaignbridge')}
+          </Button>
+        )}
+      </div>
 
       {dialog === 'test' && (
         <TestDialog
