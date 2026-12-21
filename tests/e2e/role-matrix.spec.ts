@@ -66,21 +66,26 @@ test('a manager can save and reload operational retention settings', async ({
   await page.goto(POLICIES_PATH);
   const jobs = page.getByLabel('Successful background jobs');
   const audit = page.getByLabel('Audit history');
+  const archived = page.getByLabel('Archived campaign content');
   const save = page.getByRole('button', { name: 'Save retention policies' });
   const originalJobs = await jobs.inputValue();
   const originalAudit = await audit.inputValue();
+  const originalArchived = await archived.inputValue();
 
   try {
     await jobs.selectOption('90d');
     await audit.selectOption('365d');
+    await archived.selectOption('90d');
     await save.click();
     await expect(page.getByText('Retention policies saved.')).toBeVisible();
     await page.reload();
     await expect(jobs).toHaveValue('90d');
     await expect(audit).toHaveValue('365d');
+    await expect(archived).toHaveValue('90d');
   } finally {
     await jobs.selectOption(originalJobs);
     await audit.selectOption(originalAudit);
+    await archived.selectOption(originalArchived);
     await save.click();
     await expect(page.getByText('Retention policies saved.')).toBeVisible();
   }

@@ -79,9 +79,9 @@ automatic checks stop. Open the campaign and reconcile after the provider is
 available, or use the authorized job recovery command below. Both paths read
 provider state without repeating delivery.
 
-## Operational history retention
+## Data retention
 
-**Settings → Policies → Operational history retention** is available to
+**Settings → Policies → Data retention** is available to
 users with `campaignbridge_manage`. Successful background jobs expire after
 seven days by default; choose 30, 90, or 365 days or indefinite retention to
 keep more history. Audit history is kept indefinitely by default. Choose 30,
@@ -93,9 +93,16 @@ backlog drains over successive ticks. Invalid stored choices suspend cleanup.
 Expiration permanently removes the affected records. Retain the audit history
 needed for investigations and any applicable organizational retention policy.
 Failed and dead jobs are still available for inspection and retry, and queued
-and claimed jobs remain under worker control. Campaign records, reviewed
-snapshots, provider references, and delivery attempts are outside these
-retention settings.
+and claimed jobs remain under worker control.
+
+Archived campaign content is kept indefinitely by default. A manager can
+choose 30, 90, or 365 days after archiving to permanently clear reviewed
+inputs, compiled HTML and text, assets and envelopes. Each tick expires up
+to 50 snapshots. Campaigns with delivery attempts, remote references,
+unresolved jobs or live campaign locks are excluded. Campaign identities,
+revision identities and fingerprints remain available. An expired reviewed
+snapshot returns HTTP 410 and the campaign detail displays an informational
+notice.
 
 ## WP-CLI recovery and diagnostics
 
@@ -426,6 +433,16 @@ data. A release built for schema 6 never reads it, so after reinstalling that
 release lower the stamped version with
 `wp option update campaignbridge_database_schema 6`. Queued jobs stay in the
 table and run again once the newer release is reinstalled.
+
+### Rolling back across database schema 12
+
+Schema 12 adds the snapshot expiration marker and cleanup index, leaving
+existing rows intact. After reinstalling a schema-11 release, lower the
+stamp with `wp option update campaignbridge_database_schema 11`. The new
+column and index can remain. Older code reports already-expired content as
+unavailable. Expired content can only be recovered from an appropriate
+database backup. The archived content retention setting takes effect again
+when schema 12 is restored.
 
 ### Rolling back across database schema 11
 

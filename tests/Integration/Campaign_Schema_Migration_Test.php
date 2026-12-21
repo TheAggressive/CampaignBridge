@@ -327,7 +327,7 @@ final class Campaign_Schema_Migration_Test extends Test_Case {
 		self::assertTrue( Schema_Manager::migrate() );
 		$expected = array(
 			'campaigns'          => array( 'PRIMARY', 'owner_updated', 'state_updated' ),
-			'campaign_snapshots' => array( 'PRIMARY', 'campaign_revision' ),
+			'campaign_snapshots' => array( 'PRIMARY', 'campaign_revision', 'expired_created' ),
 			'remote_campaigns'   => array( 'PRIMARY', 'provider_remote' ),
 			'delivery_attempts'  => array( 'PRIMARY', 'campaign_idempotency', 'campaign_created' ),
 			'audit_events'       => array( 'PRIMARY', 'target_created', 'sequence_number', 'audit_created' ),

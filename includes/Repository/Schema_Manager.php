@@ -18,7 +18,7 @@ if ( ! defined( 'ABSPATH' ) ) {
 
 /** Owns restartable, forward-safe database migrations for campaign storage and request counters. */
 final class Schema_Manager {
-	public const SCHEMA_VERSION = 11;
+	public const SCHEMA_VERSION = 12;
 	public const OPTION         = 'database_schema';
 
 	/**
@@ -79,8 +79,9 @@ final class Schema_Manager {
 	private static function retention_indexes_exist(): bool {
 		global $wpdb;
 		foreach ( array(
-			'audit_events' => 'audit_created',
-			'jobs'         => 'state_updated',
+			'audit_events'       => 'audit_created',
+			'jobs'               => 'state_updated',
+			'campaign_snapshots' => 'expired_created',
 		) as $suffix => $index ) {
 			$actual = $wpdb->get_var( // phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery,WordPress.DB.DirectDatabaseQuery.NoCaching -- Schema verification after dbDelta.
 				$wpdb->prepare( 'SHOW INDEX FROM %i WHERE Key_name = %s', self::table( $suffix ), $index ),
@@ -90,7 +91,9 @@ final class Schema_Manager {
 				return false;
 			}
 		}
-		return true;
+		return 'content_expired_at' === $wpdb->get_var( // phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery,WordPress.DB.DirectDatabaseQuery.NoCaching -- Verify the new nullable marker before stamping the migration.
+			$wpdb->prepare( 'SHOW COLUMNS FROM %i WHERE Field = %s', self::table( 'campaign_snapshots' ), 'content_expired_at' )
+		);
 	}
 
 	/** Whether repositories may safely interpret the installed schema. */
@@ -221,8 +224,10 @@ final class Schema_Manager {
 				profile_version varchar(32) NOT NULL,
 				created_at datetime NOT NULL,
 				envelope text NULL,
+				content_expired_at datetime NULL DEFAULT NULL,
 				PRIMARY KEY  (id),
-				UNIQUE KEY campaign_revision (campaign_id, revision)
+				UNIQUE KEY campaign_revision (campaign_id, revision),
+				KEY expired_created (content_expired_at, created_at, id)
 			) {$collate};",
 			'CREATE TABLE ' . self::table( 'remote_campaigns' ) . " (
 				campaign_id varchar(64) NOT NULL,

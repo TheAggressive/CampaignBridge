@@ -190,8 +190,9 @@ snapshot, and that snapshot's stored artifact. `POST /preview` compiles the
 template's live content, which can change after review; this route returns
 exactly what was reviewed, and only after the workflow recompiles the frozen
 inputs and confirms they still reproduce the stored fingerprint. A campaign
-without a snapshot returns `409 campaignbridge_campaign_missing_snapshot`; a
-snapshot that no longer reproduces its artifact returns
+without a snapshot returns `409 campaignbridge_campaign_missing_snapshot`. Archived
+content expired under the site retention policy returns
+`410 campaignbridge_campaign_snapshot_expired`. A snapshot that no longer reproduces its artifact returns
 `400 campaignbridge_campaign_validation_failed`. Authorization matches
 `GET /campaigns/{id}`, and nothing is written.
 
@@ -774,6 +775,7 @@ is the single mapping:
 | `conflict` | 409 | `campaignbridge_campaign_conflict` |
 | `invalid_state` | 409 | `campaignbridge_campaign_invalid_state` |
 | `missing_snapshot` | 409 | `campaignbridge_campaign_missing_snapshot` |
+| `snapshot_expired` | 410 | `campaignbridge_campaign_snapshot_expired` |
 | `approval_not_allowed` | 409 | `campaignbridge_campaign_approval_not_allowed` |
 | `idempotency_conflict` | 409 | `campaignbridge_campaign_idempotency_conflict` |
 | `reconciliation_required` | 409 | `campaignbridge_campaign_reconciliation_required` |

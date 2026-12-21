@@ -10,6 +10,7 @@ declare(strict_types=1);
 namespace CampaignBridge\Cron;
 
 use CampaignBridge\Repository\Audit_Event_Repository;
+use CampaignBridge\Repository\Campaign_Snapshot_Repository;
 use CampaignBridge\Repository\Job_Repository;
 use CampaignBridge\Repository\Retention_Policy_Repository;
 use CampaignBridge\Repository\Schema_Manager;
@@ -98,6 +99,11 @@ final class Job_Dispatcher {
 		}
 		if ( null !== $audit_days ) {
 			( new Audit_Event_Repository() )->purge_before( Job_Time::after( $now, -$audit_days * DAY_IN_SECONDS ), self::PURGE_BATCH );
+		}
+
+		$artifact_days = Retention_Policy_Repository::ARTIFACT_PERIODS[ $policy['archived_artifact_days'] ];
+		if ( null !== $artifact_days ) {
+			( new Campaign_Snapshot_Repository() )->expire_archived( Job_Time::after( $now, -$artifact_days * DAY_IN_SECONDS ), $now, self::PURGE_BATCH );
 		}
 
 		return $report;
