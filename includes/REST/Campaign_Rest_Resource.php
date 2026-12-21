@@ -15,6 +15,7 @@ use CampaignBridge\Domain\Campaign\Campaign_Compliance;
 use CampaignBridge\Domain\Campaign\Campaign_State;
 use CampaignBridge\Services\Campaign\Campaign_Report_Factory;
 use CampaignBridge\Services\Campaign\Delivery_Policy_Reader;
+use CampaignBridge\Services\Campaign\Audience_Consent_Policy;
 use CampaignBridge\Workflow\Campaign\Campaign_Actions;
 use CampaignBridge\Workflow\Campaign\Campaign_Actor;
 use CampaignBridge\Domain\Campaign\Campaign_Snapshot;
@@ -39,19 +40,20 @@ final class Campaign_Rest_Resource {
 	 */
 	public static function campaign( Campaign $campaign, Campaign_Actor $actor ): array {
 		return array(
-			'id'                  => $campaign->id(),
-			'state'               => $campaign->state(),
-			'version'             => $campaign->version(),
-			'owner_user_id'       => $campaign->owner_user_id(),
-			'template_id'         => $campaign->template_id(),
-			'provider'            => $campaign->provider(),
-			'audience_reference'  => $campaign->audience_reference(),
-			'active_snapshot_id'  => $campaign->active_snapshot_id(),
-			'created_at'          => $campaign->created_at(),
-			'updated_at'          => $campaign->updated_at(),
-			'scheduled_for'       => $campaign->scheduled_for(),
-			'approved_by_user_id' => $campaign->approved_by_user_id(),
-			'actions'             => Campaign_Actions::for(
+			'id'                            => $campaign->id(),
+			'state'                         => $campaign->state(),
+			'version'                       => $campaign->version(),
+			'owner_user_id'                 => $campaign->owner_user_id(),
+			'template_id'                   => $campaign->template_id(),
+			'provider'                      => $campaign->provider(),
+			'audience_reference'            => $campaign->audience_reference(),
+			'audience_permission_confirmed' => null === $campaign->provider() ? null : ( new Audience_Consent_Policy() )->permits( $campaign->provider(), (string) $campaign->audience_reference() ),
+			'active_snapshot_id'            => $campaign->active_snapshot_id(),
+			'created_at'                    => $campaign->created_at(),
+			'updated_at'                    => $campaign->updated_at(),
+			'scheduled_for'                 => $campaign->scheduled_for(),
+			'approved_by_user_id'           => $campaign->approved_by_user_id(),
+			'actions'                       => Campaign_Actions::for(
 				$actor,
 				$campaign,
 				Delivery_Policy_Reader::current(),

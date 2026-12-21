@@ -46,7 +46,8 @@ final class Campaign_Workflow_Factory {
 			$authorizer,
 			new Database_Transaction(),
 			new Random_Id_Generator(),
-			new System_Clock()
+			new System_Clock(),
+			new Audience_Consent_Policy()
 		);
 	}
 }

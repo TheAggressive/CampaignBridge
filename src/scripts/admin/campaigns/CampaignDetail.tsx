@@ -375,6 +375,17 @@ export function CampaignDetail({
         </div>
 
         <ReviewGuidance campaign={campaign} config={config} />
+        {campaign.audience_permission_confirmed === false &&
+          ['draft', 'ready_for_review', 'approved', 'provider_draft'].includes(
+            campaign.state
+          ) && (
+            <Notice status='error' isDismissible={false}>
+              {__(
+                'A manager must confirm permission for this audience in Settings → Policies before approval or delivery.',
+                'campaignbridge'
+              )}
+            </Notice>
+          )}
 
         {check && (
           <div className='campaignbridge-campaigns__check' role='status'>

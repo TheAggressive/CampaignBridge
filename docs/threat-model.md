@@ -82,6 +82,7 @@ deliver.
 | Provider credential sent to an unexpected host (SSRF/open egress) | Mandatory per-request trusted origin; Mailchimp limited to `<dc>.api.mailchimp.com`, Google Fonts to `fonts.googleapis.com`; refusal is a definite, non-ambiguous failure | `Outbound_Origin_Test`, gateway tests whose fakes enforce the origin |
 | Credential forwarded by a redirect | Redirects forced off for every request | `Outbound_Origin_Test`, `Http_Client_Retry_Test` |
 | Duplicate campaign creation after 5xx | POST/PATCH retries disabled by default | `Http_Client_Retry_Test` |
+| Audience lacks a manager permission declaration | Exact audience IDs bound to current encrypted connection, manager capability and connection-scoped form nonce; checked at approval and new provider mutations | `Admin_Form_Screens_Test`, `Campaign_Provider_Draft_Route_Test`, `Campaign_Schedule_Route_Test`, `Campaign_Test_Send_Route_Test` |
 | One person approves and delivers alone | Opt-in separation of duties on the recorded approver; manager-only policy settings | `Campaign_Scheduler_Test`, `Campaign_Schedule_Route_Test`, `Admin_Form_Screens_Test` |
 | Test sends leak content outside the organization | Opt-in exact-domain allowlist that fails closed when misconfigured | `Campaign_Test_Delivery_Test`, `Delivery_Policy_Test` |
 | Test send used to mail arbitrary addresses | Separate test capability, 1–5 recipients, atomic per-user limits, durable per-campaign quota decided again after the attempt is stored | `Campaign_Test_Delivery_Test`, `Campaign_Routes_Security_Test` |

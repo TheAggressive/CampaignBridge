@@ -241,7 +241,8 @@ final class Campaign_Scheduler_Test extends Test_Case {
 			new Scheduler_Template_Authority(),
 			new Database_Transaction(),
 			new Random_Id_Generator(),
-			$this->clock
+			$this->clock,
+			$this->createConfiguredMock( \CampaignBridge\Domain\Campaign\Audience_Consent_Source::class, array( 'permits' => true ) )
 		);
 		$this->scheduler  = $this->scheduler( $this->attempts );
 		kses_remove_filters();
@@ -652,7 +653,8 @@ final class Campaign_Scheduler_Test extends Test_Case {
 			$this->drafts,
 			new Mailchimp_Token_Mapper(),
 			new Provider_Discovery_Service( new Mailchimp_Discovery(), new Provider_Discovery_Repository(), new System_Clock() ),
-			$this->policies
+			$this->policies,
+			$this->createConfiguredMock( \CampaignBridge\Domain\Campaign\Audience_Consent_Source::class, array( 'permits' => true ) )
 		);
 	}
 

@@ -377,6 +377,14 @@ attempt was recorded.
 
 ### Delivery refused by a policy
 
+- **"Ask a manager to confirm permission for the selected audience"** (`400`):
+  a manager opens **Settings → Policies → Audience permission**, enters the
+  exact Mailchimp audience IDs, confirms permission, and saves. Remove IDs
+  or clear the list to revoke permission for new operations. Renew
+  declarations after replacing or re-encrypting the connection. If a
+  campaign was already scheduled in Mailchimp, unschedule it explicitly
+  when permission is withdrawn.
+
 - **"Separation of duties is required"** (`403`): the person scheduling
   approved the campaign. Ask another person with delivery authority. If the
   message says the campaign was approved before approvers were recorded,
