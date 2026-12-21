@@ -176,7 +176,8 @@ final class Campaign_Reconciler_Test extends Test_Case {
 			new Scheduler_Template_Authority(),
 			new Database_Transaction(),
 			new Random_Id_Generator(),
-			$this->clock
+			$this->clock,
+			$this->createConfiguredMock( \CampaignBridge\Domain\Campaign\Audience_Consent_Source::class, array( 'permits' => true ) )
 		);
 		$this->scheduler  = new Campaign_Scheduler(
 			$this->campaigns,
@@ -192,7 +193,8 @@ final class Campaign_Reconciler_Test extends Test_Case {
 			$this->drafts,
 			new Mailchimp_Token_Mapper(),
 			new Provider_Discovery_Service( new Mailchimp_Discovery(), new Provider_Discovery_Repository(), new System_Clock() ),
-			new Fixed_Delivery_Policy()
+			new Fixed_Delivery_Policy(),
+			$this->createConfiguredMock( \CampaignBridge\Domain\Campaign\Audience_Consent_Source::class, array( 'permits' => true ) )
 		);
 		$this->reconciler = new Campaign_Reconciler(
 			$this->racing,
@@ -408,7 +410,8 @@ final class Campaign_Reconciler_Test extends Test_Case {
 			$this->drafts,
 			new Mailchimp_Token_Mapper(),
 			new Provider_Discovery_Service( new Mailchimp_Discovery(), new Provider_Discovery_Repository(), new System_Clock() ),
-			new Fixed_Delivery_Policy()
+			new Fixed_Delivery_Policy(),
+			$this->createConfiguredMock( \CampaignBridge\Domain\Campaign\Audience_Consent_Source::class, array( 'permits' => true ) )
 		);
 		$this->gateway->outcomes    = array( Action_Outcome::from_error( Provider_Error::from_category( Provider_Error_Category::VALIDATION, 'mailchimp_request_rejected', 'Rejected.', 'mailchimp' ) ) );
 		$this->gateway->during_call = static function () use ( $audits ): void {

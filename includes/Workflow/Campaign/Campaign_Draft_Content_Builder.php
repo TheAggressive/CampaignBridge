@@ -9,6 +9,8 @@ declare(strict_types=1);
 
 namespace CampaignBridge\Workflow\Campaign;
 
+use CampaignBridge\Domain\Campaign\Audience_Consent_Source;
+
 use CampaignBridge\Domain\Campaign\Campaign_Compliance;
 use CampaignBridge\Domain\Campaign\Campaign_Snapshot;
 use CampaignBridge\Domain\Email\Token\Token_Parser;
@@ -37,10 +39,12 @@ final class Campaign_Draft_Content_Builder {
 	 *
 	 * @param Provider_Token_Mapper      $tokens    Personalization token mapper.
 	 * @param Provider_Discovery_Service $discovery Provider discovery service.
+	 * @param Audience_Consent_Source    $consent   Audience permission policy.
 	 */
 	public function __construct(
 		private readonly Provider_Token_Mapper $tokens,
-		private readonly Provider_Discovery_Service $discovery
+		private readonly Provider_Discovery_Service $discovery,
+		private readonly Audience_Consent_Source $consent
 	) {}
 
 	/**
@@ -55,16 +59,21 @@ final class Campaign_Draft_Content_Builder {
 	/**
 	 * Build provider content from a verified snapshot only.
 	 *
+	 * @param string               $provider       Provider slug.
 	 * @param Campaign_Snapshot    $snapshot       The campaign snapshot.
 	 * @param string               $audience       Audience reference the draft targets.
 	 * @param array<string, mixed> $settings       Decrypted provider settings.
 	 * @param string               $correlation_id The provider's correlation ID, when known.
 	 */
-	public function build( Campaign_Snapshot $snapshot, string $audience, array $settings, string $correlation_id ): Draft_Content|Campaign_Workflow_Error {
+	public function build( string $provider, Campaign_Snapshot $snapshot, string $audience, array $settings, string $correlation_id ): Draft_Content|Campaign_Workflow_Error {
 		$envelope = $snapshot->envelope();
 		$problem  = Campaign_Compliance::problem( $snapshot );
 		if ( null === $envelope || null !== $problem ) {
 			return new Campaign_Workflow_Error( Campaign_Workflow_Error::VALIDATION_FAILED, $problem ?? 'The approved envelope is missing.' );
+		}
+
+		if ( ! $this->consent->permits( $provider, $audience, $settings ) ) {
+			return new Campaign_Workflow_Error( Campaign_Workflow_Error::VALIDATION_FAILED, 'Ask a manager to confirm permission for the selected audience in Settings → Policies.' );
 		}
 
 		$registry = Token_Registry::default();

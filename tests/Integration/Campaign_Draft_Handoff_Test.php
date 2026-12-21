@@ -109,7 +109,8 @@ final class Campaign_Draft_Handoff_Test extends Test_Case {
 			new Handoff_Template_Authority(),
 			new Database_Transaction(),
 			new Random_Id_Generator(),
-			new System_Clock()
+			new System_Clock(),
+			$this->createConfiguredMock( \CampaignBridge\Domain\Campaign\Audience_Consent_Source::class, array( 'permits' => true ) )
 		);
 		$this->handoff    = new Campaign_Draft_Handoff(
 			$this->campaigns,
@@ -123,7 +124,8 @@ final class Campaign_Draft_Handoff_Test extends Test_Case {
 			$this->gateway,
 			( new Mailchimp_Provider() )->capabilities(),
 			new Mailchimp_Token_Mapper(),
-			new Provider_Discovery_Service( new Mailchimp_Discovery(), new Provider_Discovery_Repository(), new System_Clock() )
+			new Provider_Discovery_Service( new Mailchimp_Discovery(), new Provider_Discovery_Repository(), new System_Clock() ),
+			$this->createConfiguredMock( \CampaignBridge\Domain\Campaign\Audience_Consent_Source::class, array( 'permits' => true ) )
 		);
 
 		// Token URLs are authored by trusted editors; unfiltered content keeps them intact.

@@ -119,6 +119,8 @@ final class Campaign_Schedule_Route_Test extends Test_Case {
 		$this->admin_id = $this->create_test_user( array( 'role' => 'administrator' ) );
 		wp_set_current_user( $this->admin_id );
 		( new Provider_Connection_Repository() )->save( Provider_Connection::create( 'mailchimp', Encryption::encrypt( self::api_key() ), '' ) );
+		$consent = new \CampaignBridge\Services\Campaign\Audience_Consent_Policy();
+		self::assertTrue( $consent->save( 'mailchimp', 'abc123', true, $consent->confirmation_token( 'mailchimp' ) ) );
 		( new Provider_Discovery_Repository() )->save(
 			(string) ( new Mailchimp_Discovery() )->account_key( array( 'api_key' => self::api_key() ) ),
 			Discovery_Result::create(
@@ -194,6 +196,35 @@ final class Campaign_Schedule_Route_Test extends Test_Case {
 		self::assertSame( array( 'provider_draft', null ), array( $unscheduled->get_data()['campaign']['state'], $unscheduled->get_data()['campaign']['scheduled_for'] ) );
 		self::assertSame( 'POST ' . self::ACTIONS . 'unschedule', $this->last_request() );
 		self::assertNotContains( 'POST ' . self::ACTIONS . 'send', array_map( static fn ( array $request ): string => $request['method'] . ' ' . $request['url'], $this->requests ), 'Scheduling never calls the immediate send action.' );
+	}
+
+	public function test_revoked_permission_blocks_new_delivery_but_allows_replay_and_unscheduling(): void {
+		$campaign = $this->provider_draft_campaign();
+		$consent  = new \CampaignBridge\Services\Campaign\Audience_Consent_Policy();
+		$requests = count( $this->requests );
+		self::assertTrue( $consent->save( 'mailchimp', '', false, $consent->confirmation_token( 'mailchimp' ) ) );
+		self::assertSame( 400, $this->schedule( $campaign['id'], 5, self::send_at(), 'abc123', 'blocked-schedule' )->get_status() );
+		self::assertSame( 400, $this->send( $campaign['id'], 5, 'abc123', 'blocked-send' )->get_status() );
+		self::assertCount( $requests, $this->requests );
+		self::assertSame( 5, ( new Campaign_Repository() )->get( $campaign['id'] )?->version() );
+		self::assertTrue( $consent->save( 'mailchimp', 'abc123', true, $consent->confirmation_token( 'mailchimp' ) ) );
+		$send_at = self::send_at();
+		self::assertSame( 200, $this->schedule( $campaign['id'], 5, $send_at, 'abc123', 'allowed-schedule' )->get_status() );
+		self::assertTrue( $consent->save( 'mailchimp', '', false, $consent->confirmation_token( 'mailchimp' ) ) );
+		$requests = count( $this->requests );
+		$replay   = $this->schedule( $campaign['id'], 5, $send_at, 'abc123', 'allowed-schedule' );
+		self::assertTrue( $replay->get_data()['idempotent_replay'] );
+		self::assertCount( $requests, $this->requests );
+		$unscheduled = $this->request(
+			'POST',
+			"/{$campaign['id']}/unschedule",
+			array(
+				'expected_version' => 7,
+				'idempotency_key'  => 'unschedule',
+			)
+		);
+		self::assertSame( 200, $unscheduled->get_status() );
+		self::assertSame( 'provider_draft', $unscheduled->get_data()['campaign']['state'] );
 	}
 
 	public function test_a_provider_draft_is_sent_through_mailchimp_and_reconciled_to_sent(): void {
