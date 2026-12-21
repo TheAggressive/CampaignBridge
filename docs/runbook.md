@@ -1,5 +1,14 @@
 # Operations runbook
 
+## Personal data requests
+
+Use WordPress **Tools → Export Personal Data** or **Tools → Erase Personal
+Data** with the subject's email. CampaignBridge contributes local personal
+data to the export and deletes private account preferences and saved notices
+during erasure. The erasure result identifies operational records requiring
+retention or manual review. See [Privacy and personal data](privacy.md) for the
+data inventory, retained records and provider boundary.
+
 ## Checking site health
 
 **CampaignBridge → Status → CampaignBridge Health** reads stored state only:
@@ -78,6 +87,24 @@ uses up its five attempts, the campaign needs operator attention and its
 automatic checks stop. Open the campaign and reconcile after the provider is
 available, or use the authorized job recovery command below. Both paths read
 provider state without repeating delivery.
+
+## Operational history retention
+
+**Settings → Policies → Operational history retention** is available to
+users with `campaignbridge_manage`. Successful background jobs expire after
+seven days by default; choose 30, 90, or 365 days or indefinite retention to
+keep more history. Audit history is kept indefinitely by default. Choose 30,
+90, or 365 days to expire older audit activity. Saving these settings takes
+effect on subsequent background ticks. Each tick removes up to 50 expired
+successful jobs and up to 50 expired audit records, oldest first. A large
+backlog drains over successive ticks. Invalid stored choices suspend cleanup.
+
+Expiration permanently removes the affected records. Retain the audit history
+needed for investigations and any applicable organizational retention policy.
+Failed and dead jobs are still available for inspection and retry, and queued
+and claimed jobs remain under worker control. Campaign records, reviewed
+snapshots, provider references, and delivery attempts are outside these
+retention settings.
 
 ## WP-CLI recovery and diagnostics
 
@@ -416,6 +443,17 @@ data. A release built for schema 6 never reads it, so after reinstalling that
 release lower the stamped version with
 `wp option update campaignbridge_database_schema 6`. Queued jobs stay in the
 table and run again once the newer release is reinstalled.
+
+### Rolling back across database schema 11
+
+Schema 11 adds the audit creation-time and successful-job state/update-time
+indexes. It rewrites no record data. After reinstalling a schema-10 release,
+lower the stamp with `wp option update campaignbridge_database_schema 10`.
+The extra indexes and saved retention settings can remain. Older code uses
+its fixed seven-day successful-job expiration, so pause the job tick during
+rollback if a longer job retention policy must be honored. Upgrading again
+restores the configured windows. Expired records can only be recovered from
+an appropriate database backup.
 
 ### Rolling back across database schema 10
 

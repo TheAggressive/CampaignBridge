@@ -11,6 +11,7 @@
 use CampaignBridge\Admin\Core\Form;
 use CampaignBridge\Core\Storage;
 use CampaignBridge\Repository\Delivery_Policy_Repository;
+use CampaignBridge\Repository\Retention_Policy_Repository;
 
 $campaignbridge_policy_form = Form::make( 'delivery_policies' )
 	->div()
@@ -33,6 +34,35 @@ $campaignbridge_policy_form->get_form()->ensure_initialized();
 $campaignbridge_policy_form->get_form()->prepare_for_rendering();
 $campaignbridge_policy         = ( new Delivery_Policy_Repository() )->current();
 $campaignbridge_policy_domains = $campaignbridge_policy->test_domains();
+
+$campaignbridge_retention_repo = new Retention_Policy_Repository();
+$campaignbridge_retention_form = Form::make( 'retention_policies', array( 'data_source' => 'custom' ) )
+	->div()
+	->success( __( 'Retention policies saved.', 'campaignbridge' ) )
+	->on( 'load_data', array( $campaignbridge_retention_repo, 'current' ) )
+	->save_to_custom( array( $campaignbridge_retention_repo, 'save' ) )
+	->select(
+		'job_days',
+		__( 'Successful background jobs', 'campaignbridge' ),
+		array(
+			'7d'      => __( '7 days', 'campaignbridge' ),
+			'30d'     => __( '30 days', 'campaignbridge' ),
+			'90d'     => __( '90 days', 'campaignbridge' ),
+			'365d'    => __( '365 days', 'campaignbridge' ),
+			'forever' => __( 'Keep indefinitely', 'campaignbridge' ),
+		)
+	)->required()->description( __( 'Successful jobs older than this window are removed during background processing. Jobs that still need recovery are retained.', 'campaignbridge' ) )->end()
+	->select(
+		'audit_days',
+		__( 'Audit history', 'campaignbridge' ),
+		array(
+			'30d'     => __( '30 days', 'campaignbridge' ),
+			'90d'     => __( '90 days', 'campaignbridge' ),
+			'365d'    => __( '365 days', 'campaignbridge' ),
+			'forever' => __( 'Keep indefinitely', 'campaignbridge' ),
+		)
+	)->required()->description( __( 'A finite window permanently removes older audit events, including operator activity. Campaign records, reviewed snapshots and delivery attempts are retained.', 'campaignbridge' ) )->end()
+	->submit( __( 'Save retention policies', 'campaignbridge' ) );
 ?>
 <div class="campaignbridge-policies">
 	<?php require __DIR__ . '/partials/audience-consent.php'; ?>
@@ -59,4 +89,12 @@ $campaignbridge_policy_domains = $campaignbridge_policy->test_domains();
 	</section>
 	<?php $campaignbridge_policy_form->render_submit(); ?>
 	<?php $campaignbridge_policy_form->form_end(); ?>
+	<?php $campaignbridge_retention_form->form_start(); ?>
+	<section class="cb-admin-card campaignbridge-card" aria-labelledby="campaignbridge-policy-retention-title">
+		<header class="cb-admin-card__header"><span class="dashicons dashicons-clock" aria-hidden="true"></span><div><h2 id="campaignbridge-policy-retention-title"><?php esc_html_e( 'Operational history retention', 'campaignbridge' ); ?></h2><p><?php esc_html_e( 'Choose how long to keep successful jobs and audit history. Cleanup runs during future background ticks.', 'campaignbridge' ); ?></p></div></header>
+		<?php $campaignbridge_retention_form->render_field( 'job_days' ); ?>
+		<?php $campaignbridge_retention_form->render_field( 'audit_days' ); ?>
+	</section>
+	<?php $campaignbridge_retention_form->render_submit(); ?>
+	<?php $campaignbridge_retention_form->form_end(); ?>
 </div>

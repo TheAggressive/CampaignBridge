@@ -91,6 +91,7 @@ deliver.
 | Reconciliation guesses an outcome, or reaches the audience | Read-only provider calls; attempts settled only from provider status or a complete correlation-title search; pending attempts younger than 5 minutes left alone; contradictions recorded and refused; every write claims the campaign version | `Campaign_Reconciler_Test`, `Campaign_Schedule_Route_Test` |
 | Duplicate or mistargeted audience delivery | Audience confirmation, version claim before contact, one unresolved delivery attempt blocks all others, no automatic retry | `Campaign_Scheduler_Test`, `Campaign_Schedule_Route_Test` |
 | Test recipients retained as personal data | Recipients used for one call; only counts recorded | `Campaign_Test_Delivery_Test` |
+| Operational history accumulates or cleanup destroys recovery evidence | Manager-controlled, bounded age-based expiration for successful jobs and audit events; stopped or active jobs and authoritative campaign records are preserved; malformed settings suspend cleanup | `Retention_Policy_Test`, `Admin_Form_Screens_Test`, `Campaign_Schema_Migration_Test` |
 | Spoofed client IP bypasses throttling | `REMOTE_ADDR` default, trusted filter opt-in | `Rate_Limiter_Test` |
 | Compromised moving Action tag | Full-SHA workflow pins | `bin/ci/check-action-pins.sh` |
 | Development files or secrets ship | Allowlist package and archive verification | `bin/release/verify-package.sh` |

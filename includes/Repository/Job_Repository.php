@@ -333,27 +333,16 @@ final class Job_Repository implements Job_Operations_Source {
 			return 0;
 		}
 		global $wpdb;
-		$table   = Schema_Manager::table( 'jobs' );
-		$ids     = $wpdb->get_col( // phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery,WordPress.DB.DirectDatabaseQuery.NoCaching -- Bounded cleanup selection.
+		$deleted = $wpdb->query( // phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery,WordPress.DB.DirectDatabaseQuery.NoCaching -- The single bounded delete rechecks both the terminal state and age.
 			$wpdb->prepare(
-				"SELECT id FROM {$table} WHERE state = 'succeeded' AND updated_at < %s ORDER BY updated_at LIMIT %d", // phpcs:ignore WordPress.DB.PreparedSQL.InterpolatedNotPrepared -- Allowlisted table.
+				"DELETE FROM %i WHERE state = 'succeeded' AND updated_at < %s ORDER BY updated_at, id LIMIT %d",
+				Schema_Manager::table( 'jobs' ),
 				Database_Values::to_database_time( $before ),
 				$limit
 			)
 		);
-		$deleted = 0;
-		foreach ( is_array( $ids ) ? $ids : array() as $id ) {
-			$deleted += (int) $wpdb->delete( // phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery,WordPress.DB.DirectDatabaseQuery.NoCaching -- Bounded cleanup of finished rows.
-				$table,
-				array(
-					'id'    => (string) $id,
-					'state' => Job_State::SUCCEEDED,
-				),
-				array( '%s', '%s' ) 
-			); // phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery,WordPress.DB.DirectDatabaseQuery.NoCaching -- Bounded cleanup of finished rows.
-		}
 
-		return $deleted;
+		return (int) $deleted;
 	}
 
 	/**

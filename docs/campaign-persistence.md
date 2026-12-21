@@ -17,8 +17,8 @@ REST endpoints, jobs, and provider mutations remain outside this layer.
 | `{prefix}campaignbridge_campaign_snapshots` | Insert-only frozen M1 review input and its exact successful artifact | Primary `id`; unique `campaign_revision (campaign_id, revision)` prevents in-place refresh replacement and supports revision history |
 | `{prefix}campaignbridge_remote_campaigns` | Normalized local/provider/remote identity and observed state | Primary `(campaign_id, provider)` permits one mapping per local campaign/provider; unique `provider_remote (provider, remote_id)` supports reverse lookup without duplicates |
 | `{prefix}campaignbridge_delivery_attempts` | Keyed attempt identity and normalized result for provider mutations | Primary `id`; unique `campaign_idempotency (campaign_id, operation, idempotency_key)` prevents duplicate keyed attempts; `campaign_created (campaign_id, created_at)` supports bounded history |
-| `{prefix}campaignbridge_audit_events` | Append-only, minimized operator/security history | Primary `id`; `target_created (target_type, target_id, created_at)` supports bounded target history; unique auto-increment `sequence_number` (schema 6) orders events written in the same second |
-| `{prefix}campaignbridge_jobs` | Durable background jobs (schema 7): type, target, bounded payload, state, attempts, run time, lease, and last error code | Primary `id`; unique `dedupe_key` holds one active job per type and target; `state_run (state, run_after)` and `state_lease (state, lease_expires_at)` support claiming and stalled-work detection; `target (target_type, target_id)` supports per-target lookups |
+| `{prefix}campaignbridge_audit_events` | Minimized operator/security history, with optional expiration | Primary `id`; `target_created (target_type, target_id, created_at)` supports bounded target history; unique auto-increment `sequence_number` (schema 6) orders events written in the same second; `audit_created (created_at, sequence_number)` (schema 11) supports age-ordered cleanup |
+| `{prefix}campaignbridge_jobs` | Durable background jobs (schema 7): type, target, bounded payload, state, attempts, run time, lease, and last error code | Primary `id`; unique `dedupe_key` holds one active job per type and target; `state_run (state, run_after)` and `state_lease (state, lease_expires_at)` support claiming and stalled-work detection; `target (target_type, target_id)` supports per-target lookups; `state_updated (state, updated_at, id)` (schema 11) supports successful-job cleanup |
 | `{prefix}campaignbridge_locks` | Expiring named locks (schema 8): holder, purpose, and expiry | Primary `lock_name` admits one holder; `expires_at` supports takeover of abandoned locks |
 | `{prefix}campaignbridge_rate_limits` | Fixed-window request counters for `Rate_Limiter`; holds only a hashed scope, a count, and an expiry | Primary `limit_key` arbitrates concurrent window creation; `expires_at` supports purging ended windows |
 
@@ -123,12 +123,32 @@ Audit context is a named map with these limits:
 Keys are bounded names and stored in deterministic order. Keys containing
 credential, authorization, password, secret, token, API-key, subscriber,
 recipient, email, phone, personal-name, or address markers are replaced with
-`[redacted]` before persistence. Events are append-only.
+`[redacted]` before persistence. Event contents are immutable while retained.
 
 Campaign storage explicitly excludes credentials, raw request bodies, raw
 provider responses, stack traces, arbitrary post meta, subscriber lists, and
 subscriber PII. Provider connection credentials remain in their existing
 encrypted repository and are not copied into these tables.
+
+## Operational retention
+
+Managers can choose retention windows in Settings → Policies. The site option
+`campaignbridge_retention_policy` stores both windows together. Successful jobs
+default to seven days, with longer windows or indefinite retention available.
+Audit events default to indefinite retention; optional windows are 30, 90,
+or 365 days. An unrecognized stored value suspends that cleanup.
+
+After processing due jobs, each existing background tick removes at most 50
+successful jobs older than the configured last-update cutoff and up to 50
+audit events older than the configured creation-time cutoff. Both deletes use
+a single indexed statement with a strict UTC cutoff and deterministic ordering.
+The schema-11 migration adds the cleanup indexes and preserves existing rows.
+Retention is applied during background processing, never during migration,
+policy save, or reads. Failed, dead, queued and claimed jobs remain available
+for recovery. Campaigns, immutable review inputs/artifacts, remote references,
+and delivery attempts preserve their own lifecycle and integrity constraints.
+Provider discovery caches already expire after 24 hours; aggregate campaign
+reports are fetched on demand without retained report history.
 
 ## Migration and rollback policy
 

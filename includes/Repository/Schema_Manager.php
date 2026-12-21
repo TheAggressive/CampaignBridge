@@ -18,7 +18,7 @@ if ( ! defined( 'ABSPATH' ) ) {
 
 /** Owns restartable, forward-safe database migrations for campaign storage and request counters. */
 final class Schema_Manager {
-	public const SCHEMA_VERSION = 10;
+	public const SCHEMA_VERSION = 11;
 	public const OPTION         = 'database_schema';
 
 	/**
@@ -66,13 +66,31 @@ final class Schema_Manager {
 			return false;
 		}
 		\dbDelta( self::schema_statements() );
-		if ( ! self::tables_exist() ) {
+		if ( ! self::tables_exist() || ! self::retention_indexes_exist() ) {
 			return false;
 		}
 		self::$tables_ready = true;
 
 		return Storage::update_option( self::OPTION, self::SCHEMA_VERSION )
 			|| self::SCHEMA_VERSION === self::stored_version();
+	}
+
+	/** Verify the new cleanup indexes before stamping the migration. */
+	private static function retention_indexes_exist(): bool {
+		global $wpdb;
+		foreach ( array(
+			'audit_events' => 'audit_created',
+			'jobs'         => 'state_updated',
+		) as $suffix => $index ) {
+			$actual = $wpdb->get_var( // phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery,WordPress.DB.DirectDatabaseQuery.NoCaching -- Schema verification after dbDelta.
+				$wpdb->prepare( 'SHOW INDEX FROM %i WHERE Key_name = %s', self::table( $suffix ), $index ),
+				2
+			);
+			if ( $index !== $actual ) {
+				return false;
+			}
+		}
+		return true;
 	}
 
 	/** Whether repositories may safely interpret the installed schema. */
@@ -246,7 +264,8 @@ final class Schema_Manager {
 				sequence_number bigint unsigned NOT NULL AUTO_INCREMENT,
 				PRIMARY KEY  (id),
 				UNIQUE KEY sequence_number (sequence_number),
-				KEY target_created (target_type, target_id, created_at)
+				KEY target_created (target_type, target_id, created_at),
+				KEY audit_created (created_at, sequence_number)
 			) {$collate};",
 			'CREATE TABLE ' . self::table( 'rate_limits' ) . " (
 				limit_key char(64) NOT NULL,
@@ -276,6 +295,7 @@ final class Schema_Manager {
 				UNIQUE KEY dedupe_key (dedupe_key),
 				KEY state_run (state, run_after),
 				KEY state_lease (state, lease_expires_at),
+				KEY state_updated (state, updated_at, id),
 				KEY target (target_type, target_id)
 			) {$collate};",
 			'CREATE TABLE ' . self::table( 'locks' ) . " (

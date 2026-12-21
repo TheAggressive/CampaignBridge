@@ -54,6 +54,38 @@ async function listed(page: Page, ownerId: number): Promise<string[] | null> {
 const link = (page: Page, id: string) =>
   page.locator(`#campaignbridge-campaigns-root a[href*="campaign=${id}"]`);
 
+test('a manager can save and reload operational retention settings', async ({
+  page,
+}) => {
+  await page.goto(CAMPAIGNS_PATH);
+  test.skip(
+    !(await installed(page, '/campaignbridge-e2e/v1/operators')),
+    'Requires an isolated test site with simulated operators.'
+  );
+
+  await page.goto(POLICIES_PATH);
+  const jobs = page.getByLabel('Successful background jobs');
+  const audit = page.getByLabel('Audit history');
+  const save = page.getByRole('button', { name: 'Save retention policies' });
+  const originalJobs = await jobs.inputValue();
+  const originalAudit = await audit.inputValue();
+
+  try {
+    await jobs.selectOption('90d');
+    await audit.selectOption('365d');
+    await save.click();
+    await expect(page.getByText('Retention policies saved.')).toBeVisible();
+    await page.reload();
+    await expect(jobs).toHaveValue('90d');
+    await expect(audit).toHaveValue('365d');
+  } finally {
+    await jobs.selectOption(originalJobs);
+    await audit.selectOption(originalAudit);
+    await save.click();
+    await expect(page.getByText('Retention policies saved.')).toBeVisible();
+  }
+});
+
 test('each operator role sees only its own data and actions', async ({
   page,
   browser,

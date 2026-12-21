@@ -9,7 +9,9 @@ declare(strict_types=1);
 
 namespace CampaignBridge\Cron;
 
+use CampaignBridge\Repository\Audit_Event_Repository;
 use CampaignBridge\Repository\Job_Repository;
+use CampaignBridge\Repository\Retention_Policy_Repository;
 use CampaignBridge\Repository\Schema_Manager;
 use CampaignBridge\Services\Job\Job_Factory;
 use CampaignBridge\Workflow\Campaign\Reconciliation_Sweep;
@@ -26,13 +28,12 @@ if ( ! defined( 'ABSPATH' ) ) {
  * WP-Cron only runs when the site receives traffic or a system cron calls
  * it, so a tick may be late; the job store keeps due work until then, and
  * stalled-work detection reports jobs that should already have run. Each
- * tick also removes succeeded jobs older than a week.
+ * tick also applies the configured retention windows in limited batches.
  */
 final class Job_Dispatcher {
 	public const HOOK         = 'campaignbridge_run_jobs';
 	public const SCHEDULE     = 'campaignbridge_every_minute';
 	public const BATCH        = 10;
-	private const KEEP_DAYS   = 7;
 	private const PURGE_BATCH = 50;
 
 	/** Register the schedule, the tick handler, and keep the event scheduled. */
@@ -76,7 +77,7 @@ final class Job_Dispatcher {
 	}
 
 	/**
-	 * Run one batch of due jobs, then purge old succeeded jobs.
+	 * Run one batch of due jobs, then apply operational retention.
 	 *
 	 * @return array{claimed: int, succeeded: int, retried: int, failed: int, dead: int, rescheduled: int}|null Null when storage is not ready.
 	 */
@@ -87,8 +88,17 @@ final class Job_Dispatcher {
 
 		// The sweep is itself a recurring job; queueing it again is a no-op while it is active.
 		Job_Factory::queue()->enqueue( Reconciliation_Sweep::TYPE, 'site', 'campaigns' );
-		$report = Job_Factory::runner()->run( self::BATCH );
-		( new Job_Repository() )->purge_succeeded( Job_Time::after( ( new System_Clock() )->now(), -self::KEEP_DAYS * DAY_IN_SECONDS ), self::PURGE_BATCH );
+		$report     = Job_Factory::runner()->run( self::BATCH );
+		$policy     = ( new Retention_Policy_Repository() )->current();
+		$now        = ( new System_Clock() )->now();
+		$job_days   = Retention_Policy_Repository::JOB_PERIODS[ $policy['job_days'] ];
+		$audit_days = Retention_Policy_Repository::AUDIT_PERIODS[ $policy['audit_days'] ];
+		if ( null !== $job_days ) {
+			( new Job_Repository() )->purge_succeeded( Job_Time::after( $now, -$job_days * DAY_IN_SECONDS ), self::PURGE_BATCH );
+		}
+		if ( null !== $audit_days ) {
+			( new Audit_Event_Repository() )->purge_before( Job_Time::after( $now, -$audit_days * DAY_IN_SECONDS ), self::PURGE_BATCH );
+		}
 
 		return $report;
 	}

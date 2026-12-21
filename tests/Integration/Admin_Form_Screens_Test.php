@@ -280,6 +280,47 @@ class Admin_Form_Screens_Test extends Test_Case {
 		$this->assertSame( 1, (int) get_option( 'campaignbridge_policy_separate_delivery' ), 'A forged request cannot relax the policy.' );
 	}
 
+	public function test_retention_form_saves_choices_and_rejects_invalid_values(): void {
+		$this->submit_retention( '90d', '365d' );
+		$html = $this->render_screen( 'policies' );
+		$repo = new \CampaignBridge\Repository\Retention_Policy_Repository();
+		self::assertSame( array( 'job_days' => '90d', 'audit_days' => '365d' ), $repo->current() );
+		self::assertStringContainsString( 'retention_policies_wpnonce', $html );
+		self::assertStringContainsString( 'value="365d" selected', $html );
+
+		$this->submit_retention( '1', '1' );
+		$this->render_screen( 'policies' );
+		self::assertSame( array( 'job_days' => '90d', 'audit_days' => '365d' ), $repo->current() );
+	}
+
+	public function test_retention_form_requires_manager_and_valid_nonce(): void {
+		$repo = new \CampaignBridge\Repository\Retention_Policy_Repository();
+		self::assertTrue( $repo->save( array( 'job_days' => 'forever', 'audit_days' => 'forever' ) ) );
+		$sender = self::factory()->user->create( array( 'role' => 'editor' ) );
+		get_userdata( $sender )->add_cap( \CampaignBridge\Core\Capabilities::SEND_CAMPAIGNS );
+		wp_set_current_user( $sender );
+		$this->submit_retention( '7d', '30d' );
+		$this->render_screen( 'policies' );
+		self::assertSame( array( 'job_days' => 'forever', 'audit_days' => 'forever' ), $repo->current() );
+
+		wp_set_current_user( self::factory()->user->create( array( 'role' => 'administrator' ) ) );
+		$this->submit_retention( '7d', '30d' );
+		$_POST['retention_policies_wpnonce'] = 'invalid';
+		$this->render_screen( 'policies' );
+		self::assertSame( array( 'job_days' => 'forever', 'audit_days' => 'forever' ), $repo->current() );
+	}
+
+	private function submit_retention( string $job_days, string $audit_days ): void {
+		$_POST = array(
+			'retention_policies' => array(
+				'form_id'    => 'retention_policies',
+				'job_days'   => $job_days,
+				'audit_days' => $audit_days,
+			),
+			'retention_policies_wpnonce' => wp_create_nonce( 'campaignbridge_form_retention_policies' ),
+		);
+	}
+
 	private function submit_policies( string $separate, string $domains ): void {
 		$_POST = array(
 			'delivery_policies'         => array(
