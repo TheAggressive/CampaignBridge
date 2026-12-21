@@ -30,6 +30,9 @@ class Storage_Prefixes {
 	 */
 	public const PLUGIN_PREFIX = 'campaignbridge_';
 
+	/** Existing notice key, passed through the normal user-meta prefixing. */
+	public const NOTICE_USER_META_KEY = '_campaignbridge_notices';
+
 	/**
 	 * Short prefix for individual settings (more readable).
 	 */
