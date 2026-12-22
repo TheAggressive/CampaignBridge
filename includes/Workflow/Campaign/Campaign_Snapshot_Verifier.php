@@ -43,6 +43,9 @@ final class Campaign_Snapshot_Verifier {
 			return new Campaign_Workflow_Error( Campaign_Workflow_Error::MISSING_SNAPSHOT, 'Campaign has no selected immutable snapshot.' );
 		}
 		$snapshot = $this->snapshots->get( $campaign->active_snapshot_id() );
+		if ( null === $snapshot && $this->snapshots->content_expired( $campaign->active_snapshot_id(), $campaign->id() ) ) {
+			return new Campaign_Workflow_Error( Campaign_Workflow_Error::SNAPSHOT_EXPIRED, 'The reviewed content for this archived campaign has expired under the site retention policy.' );
+		}
 		if ( null === $snapshot || $snapshot->campaign_id() !== $campaign->id() ) {
 			return new Campaign_Workflow_Error( Campaign_Workflow_Error::MISSING_SNAPSHOT, 'Campaign snapshot is unavailable.' );
 		}

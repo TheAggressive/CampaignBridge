@@ -135,6 +135,7 @@ final class Campaign_Rest_Errors {
 			Campaign_Workflow_Error::VALIDATION_FAILED => Rest_Constants::HTTP_BAD_REQUEST,
 			Campaign_Workflow_Error::FORBIDDEN => Rest_Constants::HTTP_FORBIDDEN,
 			Campaign_Workflow_Error::NOT_FOUND => Rest_Constants::HTTP_NOT_FOUND,
+			Campaign_Workflow_Error::SNAPSHOT_EXPIRED => Rest_Constants::HTTP_GONE,
 			Campaign_Workflow_Error::INVALID_STATE,
 			Campaign_Workflow_Error::CONFLICT,
 			Campaign_Workflow_Error::MISSING_SNAPSHOT,

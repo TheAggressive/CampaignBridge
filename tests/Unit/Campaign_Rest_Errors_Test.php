@@ -106,6 +106,7 @@ final class Campaign_Rest_Errors_Test extends WP_UnitTestCase {
 			'invalid input'        => array( Campaign_Workflow_Error::INVALID_INPUT, 400 ),
 			'validation failed'    => array( Campaign_Workflow_Error::VALIDATION_FAILED, 400 ),
 			'missing snapshot'     => array( Campaign_Workflow_Error::MISSING_SNAPSHOT, 409 ),
+			'snapshot expired'     => array( Campaign_Workflow_Error::SNAPSHOT_EXPIRED, 410 ),
 			'approval not allowed' => array( Campaign_Workflow_Error::APPROVAL_NOT_ALLOWED, 409 ),
 			'forbidden'            => array( Campaign_Workflow_Error::FORBIDDEN, 403 ),
 			'persistence failed'   => array( Campaign_Workflow_Error::PERSISTENCE_FAILED, 500 ),

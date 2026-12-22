@@ -14,7 +14,7 @@ REST endpoints, jobs, and provider mutations remain outside this layer.
 | Table | Purpose | Identity and read indexes |
 |---|---|---|
 | `{prefix}campaignbridge_campaigns` | Current provider-neutral campaign record and optimistic version | Primary `id`; `owner_updated (owner_user_id, updated_at)` supports bounded owner listings; `state_updated (state, updated_at)` (schema 9) supports the background reconciliation sweep |
-| `{prefix}campaignbridge_campaign_snapshots` | Insert-only frozen M1 review input and its exact successful artifact | Primary `id`; unique `campaign_revision (campaign_id, revision)` prevents in-place refresh replacement and supports revision history |
+| `{prefix}campaignbridge_campaign_snapshots` | Frozen M1 review input and its exact successful artifact, with optional archived content expiration | Primary `id`; unique `campaign_revision (campaign_id, revision)` prevents in-place refresh replacement and supports revision history; `expired_created (content_expired_at, created_at, id)` (schema 12) supports bounded content expiration |
 | `{prefix}campaignbridge_remote_campaigns` | Normalized local/provider/remote identity and observed state | Primary `(campaign_id, provider)` permits one mapping per local campaign/provider; unique `provider_remote (provider, remote_id)` supports reverse lookup without duplicates |
 | `{prefix}campaignbridge_delivery_attempts` | Keyed attempt identity and normalized result for provider mutations | Primary `id`; unique `campaign_idempotency (campaign_id, operation, idempotency_key)` prevents duplicate keyed attempts; `campaign_created (campaign_id, created_at)` supports bounded history |
 | `{prefix}campaignbridge_audit_events` | Minimized operator/security history, with optional expiration | Primary `id`; `target_created (target_type, target_id, created_at)` supports bounded target history; unique auto-increment `sequence_number` (schema 6) orders events written in the same second; `audit_created (created_at, sequence_number)` (schema 11) supports age-ordered cleanup |
@@ -133,7 +133,7 @@ encrypted repository and are not copied into these tables.
 ## Operational retention
 
 Managers can choose retention windows in Settings → Policies. The site option
-`campaignbridge_retention_policy` stores both windows together. Successful jobs
+`campaignbridge_retention_policy` stores the retention windows together. Successful jobs
 default to seven days, with longer windows or indefinite retention available.
 Audit events default to indefinite retention; optional windows are 30, 90,
 or 365 days. An unrecognized stored value suspends that cleanup.
@@ -145,8 +145,15 @@ a single indexed statement with a strict UTC cutoff and deterministic ordering.
 The schema-11 migration adds the cleanup indexes and preserves existing rows.
 Retention is applied during background processing, never during migration,
 policy save, or reads. Failed, dead, queued and claimed jobs remain available
-for recovery. Campaigns, immutable review inputs/artifacts, remote references,
-and delivery attempts preserve their own lifecycle and integrity constraints.
+for recovery. Archived campaign content also defaults to indefinite retention.
+Managers may select 30, 90, or 365 days after archiving. Each tick expires up
+to 50 eligible snapshots in creation order, clearing frozen review inputs,
+HTML, text, assets and the envelope while preserving campaign and revision
+identities, fingerprints and creation timestamps. Campaigns with remote
+references, any delivery attempts, unresolved jobs or active campaign locks
+are excluded. The schema-12 migration adds a nullable expiration marker and
+index without modifying existing content. Expired snapshots cannot be loaded
+or recreated under their existing revision identity.
 Provider discovery caches already expire after 24 hours; aggregate campaign
 reports are fetched on demand without retained report history.
 

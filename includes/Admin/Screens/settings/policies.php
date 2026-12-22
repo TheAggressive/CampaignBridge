@@ -61,7 +61,17 @@ $campaignbridge_retention_form = Form::make( 'retention_policies', array( 'data_
 			'365d'    => __( '365 days', 'campaignbridge' ),
 			'forever' => __( 'Keep indefinitely', 'campaignbridge' ),
 		)
-	)->required()->description( __( 'A finite window permanently removes older audit events, including operator activity. Campaign records, reviewed snapshots and delivery attempts are retained.', 'campaignbridge' ) )->end()
+	)->required()->description( __( 'A finite window permanently removes older audit events, including operator activity. This window applies only to audit events.', 'campaignbridge' ) )->end()
+	->select(
+		'archived_artifact_days',
+		__( 'Archived campaign content', 'campaignbridge' ),
+		array(
+			'30d'     => __( '30 days', 'campaignbridge' ),
+			'90d'     => __( '90 days', 'campaignbridge' ),
+			'365d'    => __( '365 days', 'campaignbridge' ),
+			'forever' => __( 'Keep indefinitely', 'campaignbridge' ),
+		)
+	)->required()->description( __( 'Permanently remove reviewed inputs, compiled emails and envelopes after this many days in the archive. Campaigns with delivery history, remote references or pending recovery are kept. Campaign and revision identities and artifact fingerprints are preserved.', 'campaignbridge' ) )->end()
 	->submit( __( 'Save retention policies', 'campaignbridge' ) );
 ?>
 <div class="campaignbridge-policies">
@@ -91,9 +101,10 @@ $campaignbridge_retention_form = Form::make( 'retention_policies', array( 'data_
 	<?php $campaignbridge_policy_form->form_end(); ?>
 	<?php $campaignbridge_retention_form->form_start(); ?>
 	<section class="cb-admin-card campaignbridge-card" aria-labelledby="campaignbridge-policy-retention-title">
-		<header class="cb-admin-card__header"><span class="dashicons dashicons-clock" aria-hidden="true"></span><div><h2 id="campaignbridge-policy-retention-title"><?php esc_html_e( 'Operational history retention', 'campaignbridge' ); ?></h2><p><?php esc_html_e( 'Choose how long to keep successful jobs and audit history. Cleanup runs during future background ticks.', 'campaignbridge' ); ?></p></div></header>
+		<header class="cb-admin-card__header"><span class="dashicons dashicons-clock" aria-hidden="true"></span><div><h2 id="campaignbridge-policy-retention-title"><?php esc_html_e( 'Data retention', 'campaignbridge' ); ?></h2><p><?php esc_html_e( 'Choose how long to keep successful jobs, audit history and eligible archived content. Cleanup runs during future background ticks.', 'campaignbridge' ); ?></p></div></header>
 		<?php $campaignbridge_retention_form->render_field( 'job_days' ); ?>
 		<?php $campaignbridge_retention_form->render_field( 'audit_days' ); ?>
+		<?php $campaignbridge_retention_form->render_field( 'archived_artifact_days' ); ?>
 	</section>
 	<?php $campaignbridge_retention_form->render_submit(); ?>
 	<?php $campaignbridge_retention_form->form_end(); ?>
