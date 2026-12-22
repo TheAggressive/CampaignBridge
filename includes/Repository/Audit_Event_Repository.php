@@ -114,6 +114,30 @@ final class Audit_Event_Repository implements Audit_Event_Source {
 	}
 
 	/**
+	 * Most recent audit events inside a diagnostic window, newest first.
+	 *
+	 * @param string $since Inclusive UTC start of the diagnostic window.
+	 * @param int    $limit Maximum number of events.
+	 * @return array<int, Audit_Event>
+	 */
+	public function recent_since( string $since, int $limit = 100 ): array {
+		if ( ! Schema_Manager::is_current() || $limit < 1 ) {
+			return array();
+		}
+		global $wpdb;
+		$rows = $wpdb->get_results( // phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery,WordPress.DB.DirectDatabaseQuery.NoCaching -- Bounded diagnostic history, using the retention index.
+			$wpdb->prepare(
+				'SELECT * FROM %i WHERE created_at >= %s ORDER BY created_at DESC, sequence_number DESC LIMIT %d',
+				Schema_Manager::table( 'audit_events' ),
+				Database_Values::to_database_time( $since ),
+				min( 100, $limit )
+			),
+			ARRAY_A
+		);
+		return array_values( array_filter( array_map( fn ( array $row ): ?Audit_Event => $this->hydrate( $row ), is_array( $rows ) ? $rows : array() ) ) );
+	}
+
+	/**
 	 * Remove the oldest expired audit events after a manager enables retention.
 	 *
 	 * @param string $before Strict UTC cutoff.

@@ -16,6 +16,22 @@ General administrative endpoints require the `campaignbridge_manage` capability 
 
 Credential encryption and reveal endpoints are `campaignbridge_manage_connections` operations, atomically rate-limited per user (20 and 10 requests per minute). Reveal accepts a registered field identifier only; the server resolves the stored ciphertext and its security context rather than accepting ciphertext from the browser. The current registered credential field is `mailchimp_api_key`. Consumers must not cache responses containing revealed credentials.
 
+## Support bundle
+
+`GET /campaignbridge/v1/support-bundle` requires `campaignbridge_manage`
+and normal WordPress REST authentication. It returns versioned JSON with
+`Content-Disposition: attachment` and `Cache-Control: private, no-store`.
+The Status screen supplies the REST nonce for cookie-authenticated downloads.
+The response contains runtime versions and schema readiness, allowlisted
+aggregate health and retention settings, up to 100 audit events from the
+preceding 24 hours, and up to 25 jobs per unresolved state. An unavailable
+schema is represented by null operational counts and unavailable samples.
+Correlation references are scoped to the individual export. Only closed
+application-defined action, state and error values are copied, with unknown
+values represented as `other`. Neither the endpoint nor its WP-CLI equivalent
+makes provider requests or changes operational records. See
+[Redacted support bundle](runbook.md#redacted-support-bundle).
+
 ## Campaigns
 
 `includes/REST/Campaign_Routes.php` exposes the local, provider-neutral campaign

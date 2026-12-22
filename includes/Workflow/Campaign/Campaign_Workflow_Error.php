@@ -111,7 +111,7 @@ final class Campaign_Workflow_Error {
 	 *
 	 * @return array<int, string>
 	 */
-	private static function codes(): array {
+	public static function codes(): array {
 		return array(
 			self::NOT_FOUND,
 			self::INVALID_STATE,

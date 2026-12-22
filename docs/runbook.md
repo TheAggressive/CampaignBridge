@@ -113,6 +113,30 @@ revision identities and fingerprints remain available. An expired reviewed
 snapshot returns HTTP 410 and the campaign detail displays an informational
 notice.
 
+## Redacted support bundle
+
+On **CampaignBridge → Status**, select **Download support bundle** to save a
+JSON diagnostic snapshot. A user with `campaignbridge_manage` can also run
+`wp campaignbridge support-bundle --user=operator`. Both entry points use
+the same versioned projection of stored health and effective retention.
+
+The export includes plugin, WordPress and PHP versions, schema readiness,
+stored provider verification, campaign and job counts, and recent failure
+metrics. It samples up to 100 newest audit events from the preceding 24
+hours and up to 25 newest jobs in each of the queued, claimed, failed and
+dead states. These samples may omit records inside the window due to the
+size limits or configured retention. If schema storage is unavailable, count
+fields are null and the affected samples report that they are unavailable.
+
+The export uses fresh per-bundle correlation references. A campaign or job
+reference links records of that same kind inside a single bundle. References
+change on each export. The file contains only application-defined action,
+state, and error codes, timestamps, counts, and these references. It omits
+raw IDs, actor identities, provider credentials and responses, subscriber
+details, template content, audit context and job payloads. The download makes
+no provider requests and does not change operational records. Store and share
+the file according to your organization's support data handling practices.
+
 ## WP-CLI recovery and diagnostics
 
 Every command requires a named WordPress user through `--user=<login-or-id>`;
@@ -122,6 +146,7 @@ from the plugin directory.
 
 ```bash
 wp campaignbridge diagnostics --user=operator
+wp campaignbridge support-bundle --user=operator
 wp campaignbridge jobs list --state=failed --limit=50 --offset=0 --user=operator
 wp campaignbridge jobs show job-id --user=operator
 wp campaignbridge jobs retry job-id --user=operator
@@ -131,7 +156,7 @@ wp campaignbridge campaign reconcile campaign-id --user=operator
 ```
 
 Commands print JSON on success and exit nonzero on refusal or failure.
-Job inspection/recovery and diagnostics require `campaignbridge_manage`;
+Job inspection/recovery, diagnostics and support bundles require `campaignbridge_manage`;
 connection checks require `campaignbridge_manage_connections`; reconciliation
 requires `campaignbridge_send_campaigns` and the workflow's normal campaign
 ownership or management authority. Schema upgrades remain an explicit admin

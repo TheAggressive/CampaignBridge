@@ -69,6 +69,15 @@ if ( $screen ) {
 ?>
 
 <div class="campaignbridge-status">
+	<div class="cb-admin-card campaignbridge-status__support">
+		<div>
+			<h2><?php esc_html_e( 'Support bundle', 'campaignbridge' ); ?></h2>
+			<p><?php esc_html_e( 'Download a redacted JSON snapshot of operational health, recent audit events and background jobs.', 'campaignbridge' ); ?></p>
+		</div>
+		<a class="button" href="<?php echo esc_url( wp_nonce_url( rest_url( \CampaignBridge\REST\Rest_Constants::API_NAMESPACE . \CampaignBridge\REST\Support_Bundle_Routes::PATH ), 'wp_rest' ) ); ?>">
+			<span class="dashicons dashicons-download" aria-hidden="true"></span><?php esc_html_e( 'Download support bundle', 'campaignbridge' ); ?>
+		</a>
+	</div>
 	<div class="campaignbridge-status__content">
 		<section class="campaignbridge-status__metrics" aria-label="<?php esc_attr_e( 'Campaign and job totals', 'campaignbridge' ); ?>">
 			<?php foreach ( $campaignbridge_metrics as $campaignbridge_metric ) : ?>

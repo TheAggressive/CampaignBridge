@@ -63,3 +63,16 @@ CampaignBridge sends reviewed campaign content, sender information and the
 chosen audience reference to that provider for delivery. Named test addresses
 are used only for the test request, with recipient counts recorded locally.
 Privacy callbacks make no provider API calls and do not mutate remote data.
+
+
+## Operational support export
+
+A CampaignBridge manager can download a redacted support bundle from Status
+or WP-CLI. The export contains aggregate operational health, retention
+settings, and bounded audit and recovery-job samples. It excludes contact
+information, actor and raw target IDs, provider credentials and responses,
+template and artifact content, audit context, and job payloads. Correlation
+references use a fresh secret HMAC key per export, so they link related
+records within the file and cannot be used to correlate separate exports.
+The secret key is discarded after generation. The bundle is generated on
+demand and is not saved to CampaignBridge storage.

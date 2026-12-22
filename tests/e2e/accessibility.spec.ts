@@ -1,3 +1,4 @@
+import { readFile } from 'node:fs/promises';
 import AxeBuilder from '@axe-core/playwright';
 import type { AxeResults, Result } from 'axe-core';
 import { dismissEditorWelcomeGuide } from './support/editor';
@@ -177,6 +178,28 @@ test.describe('CampaignBridge accessibility (WCAG 2.1 AA)', () => {
         blocking
       )}`
     ).toHaveLength(0);
+  });
+
+  test('a manager can download a redacted support bundle from Status', async ({
+    page,
+  }) => {
+    await page.goto('/wp-admin/admin.php?page=campaignbridge-status');
+    const link = page.getByRole('link', {
+      name: 'Download support bundle',
+    });
+    await expect(link).toBeVisible();
+    const downloadPromise = page.waitForEvent('download');
+    await link.click();
+    const download = await downloadPromise;
+    expect(download.suggestedFilename()).toMatch(
+      /^campaignbridge-support-\d{4}-\d{2}-\d{2}\.json$/
+    );
+    const path = await download.path();
+    const data = JSON.parse(await readFile(path, 'utf8'));
+    expect(data.bundle_version).toBe(1);
+    expect(data.runtime.schema_current).toBe(true);
+    expect(data.recent_audit.events.length).toBeLessThanOrEqual(100);
+    expect(data.recovery_jobs.jobs.length).toBeLessThanOrEqual(100);
   });
 
   test('admin screens share accessible navigation and fit a narrow viewport', async ({
