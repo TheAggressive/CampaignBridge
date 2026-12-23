@@ -44,7 +44,7 @@ $form = Form::make( 'general_settings' )
 	<div class="campaignbridge-general__main">
 		<?php $form->form_start(); ?>
 		<section class="cb-admin-card campaignbridge-card campaignbridge-general__defaults" aria-labelledby="campaignbridge-defaults-title">
-			<header class="cb-admin-card__header"><span class="dashicons dashicons-email"></span><div><h2 id="campaignbridge-defaults-title"><?php esc_html_e( 'Sender identity', 'campaignbridge' ); ?></h2><p><?php esc_html_e( 'Set the default sender details used by new email templates.', 'campaignbridge' ); ?></p></div></header>
+			<header class="cb-admin-card__header"><span class="dashicons dashicons-email" aria-hidden="true"></span><div><h2 id="campaignbridge-defaults-title"><?php esc_html_e( 'Sender identity', 'campaignbridge' ); ?></h2><p><?php esc_html_e( 'Set the default sender details used by new email templates.', 'campaignbridge' ); ?></p></div></header>
 			<div class="campaignbridge-general__field-grid"><?php $form->render_field( 'from_name' ); ?><?php $form->render_field( 'from_email' ); ?></div>
 		</section>
 		<footer class="campaignbridge-general__save-bar"><span class="campaignbridge-general__save-status" role="status" aria-live="polite"><?php esc_html_e( 'All changes save together.', 'campaignbridge' ); ?></span><?php $form->render_submit(); ?></footer>
@@ -53,9 +53,9 @@ $form = Form::make( 'general_settings' )
 
 	<div class="campaignbridge-general__rail">
 		<section class="cb-admin-card campaignbridge-card campaignbridge-general__provider" aria-labelledby="campaignbridge-provider-title">
-			<header class="cb-admin-card__header"><span class="dashicons dashicons-admin-links"></span><div><h2 id="campaignbridge-provider-title"><?php esc_html_e( 'Provider status', 'campaignbridge' ); ?></h2><p><?php esc_html_e( 'Manage your email service provider connections.', 'campaignbridge' ); ?></p></div></header>
+			<header class="cb-admin-card__header"><span class="dashicons dashicons-admin-links" aria-hidden="true"></span><div><h2 id="campaignbridge-provider-title"><?php esc_html_e( 'Provider status', 'campaignbridge' ); ?></h2><p><?php esc_html_e( 'Manage your email service provider connections.', 'campaignbridge' ); ?></p></div></header>
 			<div class="campaignbridge-general__provider-row">
-				<span class="campaignbridge-general__provider-mark"><span class="dashicons dashicons-email-alt"></span></span>
+				<span class="campaignbridge-general__provider-mark"><span class="dashicons dashicons-email-alt" aria-hidden="true"></span></span>
 				<strong>Mailchimp</strong>
 				<span class="cb-admin-badge campaignbridge-badge <?php echo $mailchimp_connected ? 'cb-admin-badge--success is-connected' : ''; ?>"><?php echo $mailchimp_connected ? esc_html__( 'Connected', 'campaignbridge' ) : esc_html__( 'Not connected', 'campaignbridge' ); ?></span>
 				<span class="campaignbridge-general__provider-detail"><?php echo $mailchimp_connected && $mailchimp_last_test ? esc_html( sprintf( __( 'Verified · Last checked %s', 'campaignbridge' ), $mailchimp_last_test ) ) : esc_html( $mailchimp_status ); ?></span>
@@ -68,6 +68,6 @@ $form = Form::make( 'general_settings' )
 
 	<details class="campaignbridge-general__advanced">
 		<summary><?php esc_html_e( 'Advanced settings', 'campaignbridge' ); ?></summary>
-		<section class="cb-admin-notice cb-admin-notice--error campaignbridge-general__danger" aria-labelledby="campaignbridge-danger-title"><div><span class="dashicons dashicons-warning"></span><span><strong id="campaignbridge-danger-title"><?php esc_html_e( 'Reset sender defaults', 'campaignbridge' ); ?></strong><small><?php esc_html_e( 'Clear the saved sender defaults for new templates.', 'campaignbridge' ); ?></small></span></div><form method="post" data-reset-settings><?php wp_nonce_field( 'campaignbridge_reset_sender_defaults' ); ?><button class="button button-destructive" type="submit" name="reset_sender_defaults" value="1"><span class="dashicons dashicons-update"></span><?php esc_html_e( 'Reset sender defaults', 'campaignbridge' ); ?></button></form></section>
+		<section class="cb-admin-notice cb-admin-notice--error campaignbridge-general__danger" aria-labelledby="campaignbridge-danger-title"><div><span class="dashicons dashicons-warning" aria-hidden="true"></span><span><strong id="campaignbridge-danger-title"><?php esc_html_e( 'Reset sender defaults', 'campaignbridge' ); ?></strong><small><?php esc_html_e( 'Clear the saved sender defaults for new templates.', 'campaignbridge' ); ?></small></span></div><form method="post" data-reset-settings><?php wp_nonce_field( 'campaignbridge_reset_sender_defaults' ); ?><button class="button button-destructive" type="submit" name="reset_sender_defaults" value="1"><span class="dashicons dashicons-update" aria-hidden="true"></span><?php esc_html_e( 'Reset sender defaults', 'campaignbridge' ); ?></button></form></section>
 	</details>
 </div>

@@ -4,6 +4,7 @@ import {
   CAMPAIGNS_PATH,
   deleteTemplate,
   deliverableTemplate,
+  installed,
 } from './support/operators';
 
 test('published templates are private even when their IDs are known', async ({
@@ -79,5 +80,50 @@ test('an administrator can disable every content source and reload the saved sel
     await expect(
       page.getByText('Post types configuration saved successfully!')
     ).toBeVisible();
+  }
+});
+
+test('sender defaults save and reset through accessible admin controls', async ({
+  page,
+}) => {
+  await page.goto(CAMPAIGNS_PATH);
+  const disposable = await installed(page, '/campaignbridge-e2e/v1/operators');
+  if (process.env.CI) expect(disposable).toBe(true);
+  test.skip(!disposable, 'Requires the isolated browser test fixture.');
+  const path = '/wp-admin/admin.php?page=campaignbridge-settings&tab=general';
+  await page.goto(path);
+  const name = page.getByLabel(/^From name/u);
+  const email = page.getByLabel(/^From email/u);
+  const save = page.getByRole('button', { name: 'Save settings', exact: true });
+  const initialName = await name.inputValue();
+  const initialEmail = await email.inputValue();
+  try {
+    await name.fill('Quality regression sender');
+    await email.fill('sender@example.test');
+    await save.click();
+    await expect(
+      page.getByText('General settings saved.', { exact: true })
+    ).toBeVisible();
+    await expect(name).toHaveValue('Quality regression sender');
+    await page.getByText('Advanced settings', { exact: true }).click();
+    const reset = page.getByRole('button', {
+      name: 'Reset sender defaults',
+      exact: true,
+    });
+    await expect(reset).toBeVisible();
+    page.once('dialog', dialog => dialog.accept());
+    await reset.click();
+    await expect(name).toHaveValue('');
+    await expect(email).toHaveValue('');
+  } finally {
+    if (initialName && initialEmail) {
+      await page.goto(path);
+      await name.fill(initialName);
+      await email.fill(initialEmail);
+      await save.click();
+      await expect(
+        page.getByText('General settings saved.', { exact: true })
+      ).toBeVisible();
+    }
   }
 });
