@@ -71,9 +71,9 @@ class Settings_Controller {
 	public function handle_request(): void {
 		// Global settings actions can be handled here.
 		// phpcs:ignore WordPress.Security.NonceVerification.Missing -- Nonce verification handled in individual handler methods
-		$reset_settings = isset( $_POST['reset_all_settings'] ) ? sanitize_text_field( wp_unslash( $_POST['reset_all_settings'] ) ) : '';
+		$reset_settings = isset( $_POST['reset_sender_defaults'] ) ? sanitize_text_field( wp_unslash( $_POST['reset_sender_defaults'] ) ) : '';
 		if ( ! empty( $reset_settings ) ) {
-			$this->handle_reset_all_settings();
+			$this->handle_reset_sender_defaults();
 		}
 
 		// phpcs:ignore WordPress.Security.NonceVerification.Missing -- Nonce verification handled in individual handler methods
@@ -86,18 +86,6 @@ class Settings_Controller {
 		$webhooks = isset( $_POST['provider_webhooks'] ) ? sanitize_key( wp_unslash( $_POST['provider_webhooks'] ) ) : '';
 		if ( '' !== $webhooks ) {
 			$this->handle_provider_webhooks( 'mailchimp', $webhooks );
-		}
-
-		// phpcs:ignore WordPress.Security.NonceVerification.Missing -- Nonce verification handled in individual handler methods
-		$export_settings = isset( $_POST['export_settings'] ) ? sanitize_text_field( wp_unslash( $_POST['export_settings'] ) ) : '';
-		if ( ! empty( $export_settings ) ) {
-			$this->handle_export_settings();
-		}
-
-		// phpcs:ignore WordPress.Security.NonceVerification.Missing -- Nonce verification handled in individual handler methods
-		$import_settings = isset( $_POST['import_settings'] ) ? sanitize_text_field( wp_unslash( $_POST['import_settings'] ) ) : '';
-		if ( ! empty( $import_settings ) ) {
-			$this->handle_import_settings();
 		}
 
 		// phpcs:ignore WordPress.Security.NonceVerification.Missing -- Nonce verification handled in individual handler methods
@@ -119,17 +107,10 @@ class Settings_Controller {
 	 * @return void
 	 */
 	private function load_settings_data(): void {
-		$admin_email = get_bloginfo( 'admin_email' );
-		$this->data  = array(
+		$this->data = array(
 			// General settings data.
-			'from_name'                => \CampaignBridge\Core\Storage::get_option( 'campaignbridge_from_name', get_bloginfo( 'name' ) ),
-			'from_email'               => Storage::get_option( 'campaignbridge_from_email', $admin_email ),
-			'reply_to'                 => Storage::get_option( 'campaignbridge_reply_to', $admin_email ),
-			'default_footer'           => \CampaignBridge\Core\Storage::get_option( 'campaignbridge_default_footer', '' ),
-			'enable_preview_text'      => \CampaignBridge\Core\Storage::get_option( 'campaignbridge_enable_preview_text', true ),
-			'featured_image_size'      => \CampaignBridge\Core\Storage::get_option( 'campaignbridge_featured_image_size', 'large' ),
-			'excerpt_length'           => \CampaignBridge\Core\Storage::get_option( 'campaignbridge_excerpt_length', 120 ),
-			'cta_label'                => \CampaignBridge\Core\Storage::get_option( 'campaignbridge_cta_label', __( 'Read more', 'campaignbridge' ) ),
+			'from_name'                => \CampaignBridge\Core\Storage::get_option( 'campaignbridge_from_name', '' ),
+			'from_email'               => Storage::get_option( 'campaignbridge_from_email', '' ),
 
 			// Mailchimp integration data.
 			'mailchimp_api_key'        => '',
@@ -317,14 +298,14 @@ class Settings_Controller {
 	}
 
 	/**
-	 * Handle reset all settings
+	 * Handle reset of the sender defaults
 	 *
 	 * @return void
 	 */
-	private function handle_reset_all_settings(): void {
+	private function handle_reset_sender_defaults(): void {
 		// Double security: sanitize input before nonce verification.
 		$nonce = isset( $_POST['_wpnonce'] ) ? sanitize_text_field( wp_unslash( $_POST['_wpnonce'] ) ) : '';
-		if ( empty( $nonce ) || ! wp_verify_nonce( $nonce, 'campaignbridge_reset_all' ) ) {
+		if ( ! current_user_can( \CampaignBridge\Core\Capabilities::MANAGE ) || empty( $nonce ) || ! wp_verify_nonce( $nonce, 'campaignbridge_reset_sender_defaults' ) ) {
 			wp_die( esc_html__( 'Security check failed', 'campaignbridge' ) );
 		}
 
@@ -336,29 +317,8 @@ class Settings_Controller {
 			wp_die( 'Please wait 5 minutes before resetting settings again.' );
 		}
 
-		// Reset all plugin options.
-		$options_to_reset = array(
-			'campaignbridge_from_name',
-			'campaignbridge_from_email',
-			'campaignbridge_reply_to',
-			'campaignbridge_default_footer',
-			'campaignbridge_enable_preview_text',
-			'campaignbridge_featured_image_size',
-			'campaignbridge_excerpt_length',
-			'campaignbridge_cta_label',
-			'campaignbridge_debug_mode',
-			'campaignbridge_log_level',
-			'campaignbridge_cache_duration',
-			'campaignbridge_rate_limit',
-			'campaignbridge_brand_kit',
-		);
-
-		foreach ( $options_to_reset as $option ) {
-			\CampaignBridge\Core\Storage::delete_option( $option );
-		}
-
-		if ( current_user_can( \CampaignBridge\Core\Capabilities::MANAGE_CONNECTIONS ) ) {
-			( new \CampaignBridge\Repository\Provider_Connection_Repository() )->delete( 'mailchimp' ); // phpcs:ignore CampaignBridge.Standard.Sniffs.Database.DatabaseOperation.InvalidWpdbUsage
+		if ( ! self::reset_sender_defaults() ) {
+			wp_die( esc_html__( 'Could not reset sender defaults. Please try again.', 'campaignbridge' ) );
 		}
 
 		// Set rate limiting transient.
@@ -374,6 +334,19 @@ class Settings_Controller {
 			)
 		);
 		exit;
+	}
+
+	/** Clear the two sender defaults using the same operation as the General screen. */
+	public static function reset_sender_defaults(): bool {
+		if ( ! current_user_can( Capabilities::MANAGE ) ) {
+			return false;
+		}
+		foreach ( array( 'campaignbridge_from_name', 'campaignbridge_from_email' ) as $option ) {
+			if ( null !== Storage::get_option( $option, null ) && ! Storage::delete_option( $option ) ) {
+				return false;
+			}
+		}
+		return true;
 	}
 
 	/**
@@ -433,192 +406,6 @@ class Settings_Controller {
 			) . '#campaignbridge-webhooks-title'
 		);
 		exit;
-	}
-
-	/**
-	 * Handle settings export.
-	 *
-	 * @return void
-	 */
-	private function handle_export_settings(): void {
-		// Double security: sanitize input before nonce verification.
-		$nonce = isset( $_POST['_wpnonce'] ) ? sanitize_text_field( wp_unslash( $_POST['_wpnonce'] ) ) : '';
-		if ( empty( $nonce ) || ! wp_verify_nonce( $nonce, 'campaignbridge_export_settings' ) ) {
-			wp_die( esc_html__( 'Security check failed', 'campaignbridge' ) );
-		}
-
-		// Check user capabilities.
-		if ( ! \current_user_can( Capabilities::MANAGE ) ) {
-			wp_die( 'You do not have permission to export settings.' );
-		}
-
-		$settings = array(
-			'from_name'      => \CampaignBridge\Core\Storage::get_option( 'campaignbridge_from_name' ),
-			'from_email'     => \CampaignBridge\Core\Storage::get_option( 'campaignbridge_from_email' ),
-			'debug_mode'     => \CampaignBridge\Core\Storage::get_option( 'campaignbridge_debug_mode' ),
-			'cache_duration' => \CampaignBridge\Core\Storage::get_option( 'campaignbridge_cache_duration' ),
-			'exported_at'    => current_time( 'mysql' ),
-			'exported_by'    => wp_get_current_user()->user_login,
-		);
-
-		header( 'Content-Type: application/json' );
-		header( 'Content-Disposition: attachment; filename="campaignbridge-settings-' . gmdate( 'Y-m-d' ) . '.json"' );
-		echo wp_json_encode( $settings, JSON_PRETTY_PRINT );
-		exit;
-	}
-
-	/**
-	 * Handle settings import
-	 *
-	 * @return void
-	 */
-	private function handle_import_settings(): void {
-		// Double security: sanitize input before nonce verification.
-		$nonce = isset( $_POST['_wpnonce'] ) ? sanitize_text_field( wp_unslash( $_POST['_wpnonce'] ) ) : '';
-		if ( empty( $nonce ) || ! wp_verify_nonce( $nonce, 'campaignbridge_import_settings' ) ) {
-			wp_die( esc_html__( 'Security check failed', 'campaignbridge' ) );
-		}
-
-		// Check user capabilities.
-		if ( ! \current_user_can( Capabilities::MANAGE ) ) {
-			wp_die( 'You do not have permission to import settings.' );
-		}
-
-		$import_file_error = isset( $_FILES['import_file']['error'] ) ? intval( $_FILES['import_file']['error'] ) : UPLOAD_ERR_OK;
-		if ( UPLOAD_ERR_OK !== $import_file_error ) {
-			wp_safe_redirect(
-				add_query_arg(
-					array(
-						'page'    => 'campaignbridge-settings',
-						'import'  => 'error',
-						'message' => 'File upload failed',
-					),
-					\admin_url( 'admin.php' )
-				)
-			);
-			exit;
-		}
-
-		// Validate file upload security.
-		$allowed_mime_types = array( 'application/json', 'text/plain' );
-		$uploaded_file_name = isset( $_FILES['import_file']['name'] ) ? sanitize_file_name( $_FILES['import_file']['name'] ) : '';
-		$uploaded_file_type = wp_check_filetype( $uploaded_file_name );
-
-		if ( ! in_array( $uploaded_file_type['type'], $allowed_mime_types, true ) ) {
-			wp_safe_redirect(
-				add_query_arg(
-					array(
-						'page'    => 'campaignbridge-settings',
-						'import'  => 'error',
-						'message' => 'Invalid file type. Only JSON files are allowed.',
-					),
-					\admin_url( 'admin.php' )
-				)
-			);
-			exit;
-		}
-
-		// Check file size (max 1MB for settings).
-		$max_size           = 1024 * 1024; // 1MB
-		$uploaded_file_size = isset( $_FILES['import_file']['size'] ) ? intval( $_FILES['import_file']['size'] ) : 0;
-		if ( $uploaded_file_size > $max_size ) {
-			wp_safe_redirect(
-				add_query_arg(
-					array(
-						'page'    => 'campaignbridge-settings',
-						'import'  => 'error',
-						'message' => 'File too large. Maximum size is 1MB.',
-					),
-					\admin_url( 'admin.php' )
-				)
-			);
-			exit;
-		}
-
-		// Secure file reading for uploaded files.
-		// phpcs:ignore WordPress.Security.ValidatedSanitizedInput.InputNotSanitized -- $_FILES tmp_name is system-generated and safe for upload validation
-		$uploaded_file_tmp_name = isset( $_FILES['import_file']['tmp_name'] ) ? $_FILES['import_file']['tmp_name'] : '';
-		if ( ! is_uploaded_file( $uploaded_file_tmp_name ) ) {
-			wp_die( 'Invalid file upload' );
-		}
-
-		$content = file_get_contents( $uploaded_file_tmp_name ); // phpcs:ignore WordPress.WP.AlternativeFunctions.file_get_contents_file_get_contents,CampaignBridge.Standard.Sniffs.Http.DirectHttpRequest.DirectHttpFunction,WordPressVIPMinimum.Performance.FetchingRemoteData.FileGetContentsUnknown -- Reading a locally validated PHP upload temporary file, never a remote URL.
-		if ( false === $content ) {
-			wp_die( 'Failed to read uploaded file' );
-		}
-
-		$settings = json_decode( $content, true );
-
-		if ( json_last_error() !== JSON_ERROR_NONE ) {
-			wp_safe_redirect(
-				add_query_arg(
-					array(
-						'page'    => 'campaignbridge-settings',
-						'import'  => 'error',
-						'message' => 'Invalid JSON file',
-					),
-					\admin_url( 'admin.php' )
-				)
-			);
-			exit;
-		}
-
-		foreach ( self::sanitize_imported_settings( $settings ) as $option => $value ) {
-			Storage::update_option( 'campaignbridge_' . $option, $value );
-		}
-
-		wp_safe_redirect(
-			add_query_arg(
-				array(
-					'page'   => 'campaignbridge-settings',
-					'import' => 'success',
-				),
-				\admin_url( 'admin.php' )
-			)
-		);
-		exit;
-	}
-
-	/**
-	 * Validate the four portable settings accepted by the JSON importer.
-	 *
-	 * Invalid values are ignored so an import cannot replace a valid setting
-	 * with an unrelated JSON type or an out-of-domain value.
-	 *
-	 * @param mixed $settings Decoded JSON value.
-	 * @return array<string, string|bool|int> Validated settings.
-	 */
-	private static function sanitize_imported_settings( $settings ): array {
-		if ( ! is_array( $settings ) ) {
-			return array();
-		}
-
-		$validated = array();
-
-		if ( is_string( $settings['from_name'] ?? null ) ) {
-			$from_name = sanitize_text_field( $settings['from_name'] );
-			if ( '' !== $from_name ) {
-				$validated['from_name'] = $from_name;
-			}
-		}
-
-		if ( is_string( $settings['from_email'] ?? null ) ) {
-			$from_email = sanitize_email( $settings['from_email'] );
-			if ( '' !== $from_email && is_email( $from_email ) ) {
-				$validated['from_email'] = $from_email;
-			}
-		}
-
-		if ( is_bool( $settings['debug_mode'] ?? null ) ) {
-			$validated['debug_mode'] = $settings['debug_mode'];
-		}
-
-		$cache_duration = $settings['cache_duration'] ?? null;
-		if ( is_int( $cache_duration ) && $cache_duration > 0 && $cache_duration <= 30 * DAY_IN_SECONDS ) {
-			$validated['cache_duration'] = $cache_duration;
-		}
-
-		return $validated;
 	}
 
 	/**

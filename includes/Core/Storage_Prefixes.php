@@ -216,9 +216,9 @@ class Storage_Prefixes {
 	}
 
 	/**
-	 * Get all option keys that should be cleaned up during uninstall.
+	 * Get the known option keys for diagnostics.
 	 *
-	 * @return array<string> Array of all option keys to clean up.
+	 * @return array<string> Array of known option keys.
 	 */
 	public static function get_all_option_keys(): array {
 		return array_merge(

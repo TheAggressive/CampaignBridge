@@ -16,8 +16,11 @@ An empty title or excerpt is representable; the title renderer still reports a
 missing title when the selected block requires one.
 
 Fresh capture resolves published, publicly viewable posts, pages, and custom
-post types only. Private, draft, trashed, password-protected, deleted, and
-non-public sources are omitted, including for administrators. Missing sources
+post types enabled in **Post Types**. The picker and capture use the same
+source policy. An unconfigured site allows every supported public type, and
+a saved empty selection disables all sources. Private, draft, trashed,
+password-protected, deleted, disabled, and non-public sources are omitted,
+including for administrators. Missing sources
 produce `post.snapshot.missing`, with no partial artifact or live-content
 substitution. A supplied snapshot with the wrong source ID/type produces
 `post.snapshot.mismatch`. Unsupported block binding attributes produce

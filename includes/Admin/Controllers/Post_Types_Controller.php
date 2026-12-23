@@ -50,7 +50,7 @@ class Post_Types_Controller {
 	 * @return void
 	 */
 	private function load_post_types_data(): void {
-		$post_types = get_post_types( array( 'public' => true ), 'objects' );
+		$post_types = \CampaignBridge\Core\Post_Source_Policy::available_types();
 
 		$this->data['post_types'] = array();
 
@@ -68,14 +68,6 @@ class Post_Types_Controller {
 	 * @return void
 	 */
 	private function load_enabled_types(): void {
-		// Load from separate option (better performance than nested arrays).
-		$enabled_types = \CampaignBridge\Core\Storage::get_option( 'campaignbridge_included_post_types', array() );
-
-		// Ensure enabled types is an array.
-		if ( ! is_array( $enabled_types ) ) {
-			$enabled_types = array();
-		}
-
-		$this->data['enabled_types'] = $enabled_types;
+		$this->data['enabled_types'] = \CampaignBridge\Core\Post_Source_Policy::allowed_types();
 	}
 }

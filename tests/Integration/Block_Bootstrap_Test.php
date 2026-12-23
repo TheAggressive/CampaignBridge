@@ -16,6 +16,8 @@ use WP_Block_Type_Registry;
 
 /**
  * Verify block registration across WordPress bootstrap timing.
+ *
+ * @group built-assets
  */
 class Block_Bootstrap_Test extends Test_Case {
 	/**

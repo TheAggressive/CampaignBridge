@@ -372,11 +372,6 @@ class Form_Test extends Test_Case {
 		$decrypted = \CampaignBridge\Core\Encryption::decrypt( $encrypted_value );
 		$this->assertEquals( $test_value, $decrypted, 'Value should decrypt correctly' );
 
-		// Test that encryption failures are handled (this is hard to test directly since encryption works)
-		// In a real failure scenario, the sanitize_field_value method returns an empty string
-		// which prevents plain text from being saved
-
-		$this->assertTrue( true, 'Encryption handling test completed successfully' );
 	}
 
 	/**

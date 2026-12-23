@@ -311,7 +311,7 @@ class Form_Handler {
 	 * @param array<string, mixed> $form_data Data that failed to save.
 	 */
 	private function handle_failed_save( array $form_data ): void {
-		$this->notice_handler->trigger_error( $this->config, $form_data );
+		$this->notice_handler->trigger_error( $this->config, array( 'save' => __( 'Could not save all settings. Please try again.', 'campaignbridge' ) ) );
 		$this->run_hook( 'on_error', $form_data );
 	}
 
@@ -378,12 +378,10 @@ class Form_Handler {
 
 			if ( $this->is_file_field( $field_config ) ) {
 				$data[ $field_id ] = $this->process_file_field( $field_id, $field_config );
+			} elseif ( $this->is_repeater_field( $field_id ) ) {
+				$this->process_repeater_field( $field_id, $value, $field_config, $data );
 			} elseif ( null !== $value ) {
-				if ( $this->is_repeater_field( $field_id ) ) {
-					$this->process_repeater_field( $field_id, $value, $field_config, $data );
-				} else {
-					$data[ $field_id ] = $this->sanitize_field_value( $value, $field_config );
-				}
+				$data[ $field_id ] = $this->sanitize_field_value( $value, $field_config );
 			}
 		}
 
@@ -634,7 +632,12 @@ class Form_Handler {
 	private function save_to_options( array $data ): bool {
 		foreach ( $data as $field_id => $value ) {
 			$option_key = $this->config->get( 'prefix', '' ) . $field_id . $this->config->get( 'suffix', '' );
-			\CampaignBridge\Core\Storage::update_option( $option_key, $value );
+			if ( ! \CampaignBridge\Core\Storage::update_option( $option_key, $value ) ) {
+				$stored = \CampaignBridge\Core\Storage::get_option( $option_key, null );
+				if ( $stored !== $value && ! ( is_scalar( $stored ) && is_scalar( $value ) && (string) $stored === (string) $value ) ) {
+					return false;
+				}
+			}
 
 			// Clear cache for this specific option.
 			\CampaignBridge\Core\Storage::wp_cache_delete( $option_key, 'options' );

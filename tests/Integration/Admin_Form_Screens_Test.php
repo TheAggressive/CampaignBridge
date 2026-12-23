@@ -42,6 +42,36 @@ class Admin_Form_Screens_Test extends Test_Case {
 		$this->assertStringContainsString( 'general_settings_wpnonce', $html );
 	}
 
+	public function test_general_screen_reports_failed_persistence(): void {
+		update_option( 'campaignbridge_from_email', 'original@example.com' );
+		$this->submit_general();
+		global $wp_settings_errors;
+		$previous_errors = $wp_settings_errors;
+		$wp_settings_errors = array();
+		$refuse = static fn( $value, $old ) => $old;
+		add_filter( 'pre_update_option_campaignbridge_from_email', $refuse, 10, 2 );
+		try {
+			$this->render_screen( 'general' );
+			$this->assertSame( 'original@example.com', get_option( 'campaignbridge_from_email' ) );
+			$messages = implode( ' ', array_column( get_settings_errors( 'campaignbridge_form' ), 'message' ) );
+			$this->assertStringContainsString( 'Could not save all settings', $messages );
+			$this->assertStringNotContainsString( 'General settings saved.', $messages );
+		} finally {
+			remove_filter( 'pre_update_option_campaignbridge_from_email', $refuse, 10 );
+			$wp_settings_errors = $previous_errors;
+		}
+	}
+
+	public function test_general_screen_exposes_only_supported_sender_defaults(): void {
+		$_POST = array();
+		$html = $this->render_screen( 'general' );
+		$this->assertStringContainsString( 'general_settings[from_name]', $html );
+		$this->assertStringContainsString( 'general_settings[from_email]', $html );
+		foreach ( array( 'default_footer', 'reply_to', 'enable_preview_text', 'featured_image_size', 'excerpt_length', 'cta_label' ) as $field ) {
+			$this->assertStringNotContainsString( 'general_settings[' . $field . ']', $html );
+		}
+	}
+
 	public function test_general_screen_rejects_invalid_email(): void {
 		update_option( 'campaignbridge_from_email', 'original@example.com' );
 		$this->submit_general();
@@ -375,7 +405,6 @@ class Admin_Form_Screens_Test extends Test_Case {
 				'form_id'    => 'general_settings',
 				'from_name'  => 'Sender name',
 				'from_email' => 'sender@example.com',
-				'reply_to'   => 'reply@example.com',
 			),
 			'general_settings_wpnonce' => wp_create_nonce( 'campaignbridge_form_general_settings' ),
 		);

@@ -112,7 +112,7 @@ class Form_Rest_Controller {
 		} catch ( \Throwable $e ) {
 			// Log error for debugging but don't expose sensitive information.
 			\CampaignBridge\Core\Error_Handler::error(
-				'Conditional evaluation error: ' . $e->getMessage(),
+				'Conditional evaluation error',
 				array(
 					'user_id' => get_current_user_id(),
 					'form_id' => $form_id ?? 'unknown',
@@ -203,7 +203,7 @@ class Form_Rest_Controller {
 		} catch ( \Throwable $e ) {
 			// Log error for debugging but don't expose sensitive information.
 			\CampaignBridge\Core\Error_Handler::error(
-				'Conditional evaluation error: ' . $e->getMessage(),
+				'Conditional evaluation error',
 				array(
 					'user_id' => get_current_user_id(),
 					'form_id' => $form_id,

@@ -2,12 +2,14 @@
  * Decision rules for the npm dependency audit.
  *
  * `pnpm audit` conflates two very different outcomes in its exit code: a real
- * advisory against a production dependency, and a failure to reach the npm
+ * advisory against an installed dependency, and a failure to reach the npm
  * advisory service at all. Only the first is a statement about this repository.
  * These rules separate them so the second can never be reported as "clean".
  *
  * Pure functions only, so the policy is testable without network access.
  */
+
+import { createHash } from 'node:crypto';
 
 /** Severity ordering used by the npm advisory report, least to most severe. */
 export const SEVERITY_ORDER = Object.freeze([
@@ -45,18 +47,7 @@ const TRANSPORT_HINTS = Object.freeze([
   'socket hang up',
 ]);
 
-/**
- * Count the dependencies `--prod` actually audits.
- *
- * A WordPress plugin ships PHP and compiled assets, so every npm package here
- * may be a devDependency. `pnpm audit --prod` then has an empty input set and
- * cannot report a finding however it is invoked, which makes the network call
- * pure cost: it proves nothing when it succeeds and blocks a merge when the
- * advisory service is unreachable.
- *
- * @param {object} manifest Parsed package.json.
- * @return {{ production: number, development: number }} Dependency counts.
- */
+/** Count both runtime and build-time dependencies in the manifest. */
 export function dependencyCounts(manifest) {
   const count = section => Object.keys(manifest?.[section] ?? {}).length;
 
@@ -64,6 +55,14 @@ export function dependencyCounts(manifest) {
     production: count('dependencies') + count('optionalDependencies'),
     development: count('devDependencies'),
   };
+}
+
+/** Audit every installed dependency whenever the manifest declares one. */
+export function auditArguments(manifest, level) {
+  const counts = dependencyCounts(manifest);
+  return counts.production + counts.development === 0
+    ? null
+    : ['audit', '--audit-level', level, '--json'];
 }
 
 /**
@@ -168,6 +167,50 @@ export function countFindings(report, level) {
   return { total, bySeverity };
 }
 
+/** Bind an exception to every installed version and dependency path reported by pnpm. */
+export function advisoryFingerprint(advisory) {
+  const findings = (advisory.findings ?? [])
+    .map(finding => ({
+      version: finding.version,
+      paths: [...new Set(finding.paths ?? [])].sort(),
+    }))
+    .sort((a, b) => JSON.stringify(a).localeCompare(JSON.stringify(b)));
+  return createHash('sha256').update(JSON.stringify(findings)).digest('hex');
+}
+
+/** Apply only explicitly reviewed, unexpired, noncritical lockfile findings. */
+function applyExceptions(report, exceptions, today) {
+  if (!report.advisories || typeof report.advisories !== 'object') {
+    return { report, accepted: [] };
+  }
+  const advisories = {};
+  const accepted = [];
+  for (const [key, advisory] of Object.entries(report.advisories)) {
+    const match =
+      advisory.severity !== 'critical' &&
+      exceptions.find(
+        entry =>
+          entry.id === advisory.github_advisory_id &&
+          entry.module === advisory.module_name &&
+          entry.severity === advisory.severity &&
+          entry.expires >= today &&
+          entry.reason &&
+          entry.fingerprint === advisoryFingerprint(advisory)
+      );
+    if (match) {
+      accepted.push({
+        id: match.id,
+        module: match.module,
+        severity: match.severity,
+        expires: match.expires,
+      });
+    } else {
+      advisories[key] = advisory;
+    }
+  }
+  return { report: { ...report, advisories }, accepted };
+}
+
 /**
  * Classify one audit attempt.
  *
@@ -178,14 +221,24 @@ export function countFindings(report, level) {
  * @param {{ exitCode: number, stdout: string, stderr: string, level: string }} attempt Attempt result.
  * @return {{ outcome: string, findings?: object, reason?: string }} Classification.
  */
-export function classifyAttempt({ exitCode, stdout, stderr, level }) {
-  const report = parseReport(stdout);
+export function classifyAttempt({
+  exitCode,
+  stdout,
+  stderr,
+  level,
+  exceptions = [],
+  today = new Date().toISOString().slice(0, 10),
+}) {
+  const rawReport = parseReport(stdout);
+  const { report, accepted } = rawReport
+    ? applyExceptions(rawReport, exceptions, today)
+    : { report: null, accepted: [] };
   const findings = report ? countFindings(report, level) : null;
 
   if (findings) {
     return findings.total > 0
-      ? { outcome: OUTCOMES.VULNERABLE, findings }
-      : { outcome: OUTCOMES.CLEAN, findings };
+      ? { outcome: OUTCOMES.VULNERABLE, findings, accepted }
+      : { outcome: OUTCOMES.CLEAN, findings, accepted };
   }
 
   const noise = `${stdout ?? ''}\n${stderr ?? ''}`;
@@ -202,7 +255,7 @@ export function classifyAttempt({ exitCode, stdout, stderr, level }) {
 /**
  * Turn a final outcome into an exit code and an operator-facing message.
  *
- * Findings always fail. An unreachable advisory service fails in CI, where a
+ * Unapproved findings always fail. An unreachable advisory service fails in CI, where a
  * rerun is cheap and the gate is authoritative, and warns locally, where a
  * red gate nobody can fix trains developers to bypass every check. A skipped
  * audit is never presented as a passing one.
@@ -217,24 +270,32 @@ export function decide({
   isCI,
   level,
   attempts,
-  counts,
+  accepted = [],
 }) {
+  const exceptionLines = accepted.map(
+    entry =>
+      `Temporary exception: ${entry.id} (${entry.module}, ${entry.severity}) expires ${entry.expires}`
+  );
   if (outcome === OUTCOMES.EMPTY) {
     return {
       exitCode: 0,
       severity: 'warn',
-      lines: [
-        'npm audit skipped: this package declares no production dependencies.',
-        `--prod audits nothing here, so no request was made. ${counts?.development ?? 0} devDependencies are NOT covered by this gate.`,
-      ],
+      lines: ['npm audit skipped: the manifest declares no dependencies.'],
     };
   }
 
   if (outcome === OUTCOMES.CLEAN) {
     return {
       exitCode: 0,
-      severity: 'ok',
-      lines: [`npm audit: no ${level}-or-higher advisories in production deps`],
+      severity: accepted.length ? 'warn' : 'ok',
+      lines: accepted.length
+        ? [
+            `npm audit: ${accepted.length} temporarily accepted advisory finding(s), no unapproved findings.`,
+            ...exceptionLines,
+          ]
+        : [
+            `npm audit: no ${level}-or-higher advisories in the installed dependency tree`,
+          ],
     };
   }
 
@@ -248,7 +309,8 @@ export function decide({
       severity: 'error',
       lines: [
         `npm audit: ${findings?.total ?? 0} advisory finding(s) at ${level} or higher (${summary})`,
-        'Run `pnpm audit --prod` for detail. This is a finding, not a network failure.',
+        'Run `pnpm audit` for detail. This is a finding, not a network failure.',
+        ...exceptionLines,
       ],
     };
   }

@@ -1,7 +1,7 @@
 /**
- * Run the npm production dependency audit under an explicit failure policy.
+ * Run the npm full dependency audit under an explicit failure policy.
  *
- * Replaces a bare `pnpm audit --prod --audit-level moderate` so that an
+ * Replaces a bare `pnpm audit --audit-level moderate` so that an
  * unreachable advisory service is reported as unknown rather than as either a
  * vulnerability or a pass. See `npm-audit-rules.mjs` for the policy itself.
  */
@@ -13,7 +13,7 @@ import process from 'node:process';
 import {
   classifyAttempt,
   decide,
-  dependencyCounts,
+  auditArguments,
   OUTCOMES,
 } from './npm-audit-rules.mjs';
 
@@ -32,20 +32,16 @@ function sleepSync(ms) {
   Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, ms);
 }
 
-function runAudit() {
-  const result = spawnSync(
-    'pnpm',
-    ['audit', '--prod', '--audit-level', AUDIT_LEVEL, '--json'],
-    {
-      encoding: 'utf8',
-      maxBuffer: 64 * 1024 * 1024,
-      // pnpm retries a dropped request internally for over a minute. This
-      // wrapper owns the retry policy, so bound each attempt instead.
-      timeout: ATTEMPT_TIMEOUT_MS,
-      killSignal: 'SIGKILL',
-      env: { ...process.env, npm_config_fetch_retries: '0' },
-    }
-  );
+function runAudit(auditArgs) {
+  const result = spawnSync('pnpm', auditArgs, {
+    encoding: 'utf8',
+    maxBuffer: 64 * 1024 * 1024,
+    // pnpm retries a dropped request internally for over a minute. This
+    // wrapper owns the retry policy, so bound each attempt instead.
+    timeout: ATTEMPT_TIMEOUT_MS,
+    killSignal: 'SIGKILL',
+    env: { ...process.env, npm_config_fetch_retries: '0' },
+  });
 
   const stdout = result.stdout ?? '';
   const stderr = result.stderr ?? '';
@@ -62,8 +58,13 @@ function runAudit() {
   return { exitCode: result.status ?? 1, stdout, stderr };
 }
 
-const counts = dependencyCounts(
-  JSON.parse(readFileSync('package.json', 'utf8'))
+const auditArgs = auditArguments(
+  JSON.parse(readFileSync('package.json', 'utf8')),
+  AUDIT_LEVEL
+);
+
+const exceptions = JSON.parse(
+  readFileSync(new URL('./npm-audit-exceptions.json', import.meta.url), 'utf8')
 );
 
 let classification = { outcome: OUTCOMES.UNAVAILABLE, reason: 'not attempted' };
@@ -71,7 +72,7 @@ let attempts = 0;
 
 // Nothing to audit means nothing to ask about; skip the request entirely
 // rather than letting an unreachable service fail a build over an empty set.
-if (0 === counts.production) {
+if (auditArgs === null) {
   classification = { outcome: OUTCOMES.EMPTY };
 }
 
@@ -80,7 +81,11 @@ const attemptBudget =
 
 for (let attempt = 1; attempt <= attemptBudget; attempt += 1) {
   attempts = attempt;
-  classification = classifyAttempt({ ...runAudit(), level: AUDIT_LEVEL });
+  classification = classifyAttempt({
+    ...runAudit(auditArgs),
+    level: AUDIT_LEVEL,
+    exceptions,
+  });
 
   // Only an unreachable service is worth retrying; a finding is stable.
   if (classification.outcome !== OUTCOMES.UNAVAILABLE) {
@@ -98,7 +103,6 @@ for (let attempt = 1; attempt <= attemptBudget; attempt += 1) {
 const decision = decide({
   ...classification,
   attempts,
-  counts,
   isCI,
   level: AUDIT_LEVEL,
 });

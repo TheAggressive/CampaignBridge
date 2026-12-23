@@ -1,9 +1,4 @@
-import {
-  SelectControl,
-  TextControl,
-  TextareaControl,
-  ToggleControl,
-} from '@wordpress/components';
+import { SelectControl, TextControl } from '@wordpress/components';
 import { useEntityProp } from '@wordpress/core-data';
 import { useCallback, useMemo } from '@wordpress/element';
 import { __ } from '@wordpress/i18n';
@@ -17,7 +12,6 @@ export interface TemplateSettingsProps {
 }
 
 interface TemplateMetaControls {
-  values: TemplateMeta;
   getString: (key: string) => string;
   update: (key: string, value: TemplateMetaValue) => void;
 }
@@ -45,7 +39,7 @@ function useTemplateMeta({
     [values]
   );
 
-  return { values, getString, update };
+  return { getString, update };
 }
 
 /** Basic template metadata for the native editor document sidebar. */
@@ -88,24 +82,15 @@ export function TemplateBasicSettings(
         __nextHasNoMarginBottom
         __next40pxDefaultSize
       />
-      <TextControl
-        label={__('Audience Tags', 'campaignbridge')}
-        value={getString('campaignbridge_audience_tags')}
-        onChange={value => update('campaignbridge_audience_tags', value)}
-        placeholder={__('tag1, tag2, tag3', 'campaignbridge')}
-        help={__('Comma-separated list of audience tags', 'campaignbridge')}
-        __nextHasNoMarginBottom
-        __next40pxDefaultSize
-      />
     </>
   );
 }
 
-/** Sender and browser-view settings for the native editor. */
+/** Sender and unsubscribe settings for the native editor. */
 export function TemplateEmailSettings(
   props: TemplateSettingsProps
 ): JSX.Element {
-  const { values, getString, update } = useTemplateMeta(props);
+  const { getString, update } = useTemplateMeta(props);
 
   return (
     <>
@@ -123,28 +108,10 @@ export function TemplateEmailSettings(
         onChange={value => update('campaignbridge_sender_email', value)}
         type='email'
         placeholder={__('sender@domain.com', 'campaignbridge')}
+        help={__('Mailchimp uses this address for replies.', 'campaignbridge')}
         __nextHasNoMarginBottom
         __next40pxDefaultSize
       />
-      <ToggleControl
-        label={__('Enable View Online Link', 'campaignbridge')}
-        checked={values.campaignbridge_view_online_enabled === true}
-        onChange={checked =>
-          update('campaignbridge_view_online_enabled', checked)
-        }
-        __nextHasNoMarginBottom
-      />
-      {values.campaignbridge_view_online_enabled === true && (
-        <TextControl
-          label={__('View Online URL', 'campaignbridge')}
-          value={getString('campaignbridge_view_online_url')}
-          onChange={value => update('campaignbridge_view_online_url', value)}
-          type='url'
-          placeholder={__('https://...', 'campaignbridge')}
-          __nextHasNoMarginBottom
-          __next40pxDefaultSize
-        />
-      )}
       <TextControl
         label={__('Unsubscribe URL', 'campaignbridge')}
         value={getString('campaignbridge_unsubscribe_url')}
@@ -162,59 +129,14 @@ export function TemplateEmailSettings(
   );
 }
 
-/** Compliance, tracking, and footer settings for the native editor. */
-export function TemplateComplianceSettings(
-  props: TemplateSettingsProps
-): JSX.Element {
-  const { values, getString, update } = useTemplateMeta(props);
-
+/** Compliance is authored directly in the email footer block. */
+export function TemplateComplianceSettings(): JSX.Element {
   return (
-    <>
-      <TextareaControl
-        label={__('Address / Compliance', 'campaignbridge')}
-        value={getString('campaignbridge_address_html')}
-        onChange={value => update('campaignbridge_address_html', value)}
-        placeholder={__(
-          'Physical address and compliance info...',
-          'campaignbridge'
-        )}
-        help={__('HTML allowed for formatting', 'campaignbridge')}
-        rows={3}
-        __nextHasNoMarginBottom
-      />
-      <ToggleControl
-        label={__('Enable UTM Tracking', 'campaignbridge')}
-        checked={values.campaignbridge_utm_enabled === true}
-        onChange={checked => update('campaignbridge_utm_enabled', checked)}
-        __nextHasNoMarginBottom
-      />
-      {values.campaignbridge_utm_enabled === true && (
-        <TextControl
-          label={__('UTM Template', 'campaignbridge')}
-          value={getString('campaignbridge_utm_template')}
-          onChange={value => update('campaignbridge_utm_template', value)}
-          placeholder={'utm_source=newsletter&utm_campaign={post_slug}'}
-          help={__('Template for UTM query parameters', 'campaignbridge')}
-          __nextHasNoMarginBottom
-          __next40pxDefaultSize
-        />
+    <p>
+      {__(
+        'Add an Email Compliance Footer block to the email to configure the sender identity, postal address and unsubscribe link.',
+        'campaignbridge'
       )}
-      <ToggleControl
-        label={__('Enable Default Footer', 'campaignbridge')}
-        checked={values.campaignbridge_footer_enabled === true}
-        onChange={checked => update('campaignbridge_footer_enabled', checked)}
-        __nextHasNoMarginBottom
-      />
-      {values.campaignbridge_footer_enabled === true && (
-        <TextControl
-          label={__('Footer Pattern', 'campaignbridge')}
-          value={getString('campaignbridge_footer_pattern')}
-          onChange={value => update('campaignbridge_footer_pattern', value)}
-          placeholder={__('Footer template slug', 'campaignbridge')}
-          __nextHasNoMarginBottom
-          __next40pxDefaultSize
-        />
-      )}
-    </>
+    </p>
   );
 }

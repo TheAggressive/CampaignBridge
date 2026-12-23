@@ -10,6 +10,7 @@ declare(strict_types=1);
 namespace CampaignBridge\Repository;
 
 use CampaignBridge\Core\Storage;
+use CampaignBridge\Core\Post_Source_Policy;
 use CampaignBridge\Domain\Email\Invalid_Post_Snapshot;
 use CampaignBridge\Domain\Email\Post_Snapshot;
 use CampaignBridge\Domain\Email\Post_Snapshot_Source;
@@ -60,7 +61,7 @@ final class Post_Snapshot_Repository implements Post_Snapshot_Source {
 		}
 
 		// A reader must be able to open what the email links to.
-		if ( 'publish' !== $post->post_status || '' !== $post->post_password || ! is_post_publicly_viewable( $post ) ) {
+		if ( ! Post_Source_Policy::permits( $post ) ) {
 			return null;
 		}
 
@@ -156,9 +157,7 @@ final class Post_Snapshot_Repository implements Post_Snapshot_Source {
 
 		if (
 			! $post instanceof \WP_Post
-			|| 'publish' !== $post->post_status
-			|| '' !== $post->post_password
-			|| ! is_post_publicly_viewable( $post )
+			|| ! Post_Source_Policy::permits( $post )
 		) {
 			return '';
 		}

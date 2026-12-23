@@ -145,7 +145,7 @@ export function NativeEditorExtension(): JSX.Element | null {
         name='compliance-settings'
         title={__('Footer & Compliance', 'campaignbridge')}
       >
-        <TemplateComplianceSettings {...settingsProps} />
+        <TemplateComplianceSettings />
       </PluginDocumentSettingPanel>
       <PluginPreviewMenuItem icon={search} onClick={openPreview}>
         {__('Email Preview', 'campaignbridge')}

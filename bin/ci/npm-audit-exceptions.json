@@ -1,0 +1,290 @@
+[
+  {
+    "id": "GHSA-w5hq-g745-h8pq",
+    "module": "uuid",
+    "severity": "moderate",
+    "versions": ["9.0.1", "8.3.2"],
+    "fingerprint": "f5bf8d004a9ed04a89944d22130d982409283f9dfd85f52dde3d5697afa1f021",
+    "expires": "2027-01-22",
+    "reason": "Legacy versions occur in webpack development tooling and type-only WordPress component dependencies; await compatible upstream updates."
+  },
+  {
+    "id": "GHSA-6v5v-wf23-fmfq",
+    "module": "markdown-it",
+    "severity": "moderate",
+    "versions": ["12.3.2"],
+    "fingerprint": "eb4c1a85341b8390cda50023c01973fab9efbbcb590482f91698481cc62ec131",
+    "expires": "2027-01-22",
+    "reason": "Reached through upstream markdownlint tooling; fixed versions cross the installed major range. Await compatible WordPress scripts update."
+  },
+  {
+    "id": "GHSA-22p9-wv53-3rq4",
+    "module": "linkify-it",
+    "severity": "high",
+    "versions": ["3.0.3"],
+    "fingerprint": "f62a1e022f12eb789cd7c20cea5171537d5623525e4b685bab6eaa53f8643848",
+    "expires": "2027-01-22",
+    "reason": "Reached through upstream markdownlint tooling; fixed versions cross the installed major range. Await compatible WordPress scripts update."
+  },
+  {
+    "id": "GHSA-v245-v573-v5vm",
+    "module": "linkify-it",
+    "severity": "high",
+    "versions": ["3.0.3"],
+    "fingerprint": "f62a1e022f12eb789cd7c20cea5171537d5623525e4b685bab6eaa53f8643848",
+    "expires": "2027-01-22",
+    "reason": "Reached through upstream markdownlint tooling; fixed versions cross the installed major range. Await compatible WordPress scripts update."
+  },
+  {
+    "id": "GHSA-jmr9-qjv8-65gv",
+    "module": "extract-zip",
+    "severity": "high",
+    "versions": ["2.0.1"],
+    "fingerprint": "5f672e2defbf3a960b22a494ccee868d21faa6e9617f140f994d759114fbf11a",
+    "expires": "2027-01-22",
+    "reason": "Only reached through WordPress scripts Lighthouse/Puppeteer tooling; the advisory lists 2.0.2 but the registry currently offers 2.0.1. Await a published compatible fix."
+  },
+  {
+    "id": "GHSA-8988-4f7v-96qf",
+    "module": "@opentelemetry/core",
+    "severity": "moderate",
+    "versions": ["1.30.1"],
+    "fingerprint": "26d0a177ecffcaf4040a75648a22f1d4a1000568c5e711d69dcaff96782b98e1",
+    "expires": "2027-01-22",
+    "reason": "Reached through WordPress scripts Lighthouse/Puppeteer dependencies; fixed versions cross upstream dependency ranges. Await compatible upstream update."
+  },
+  {
+    "id": "GHSA-7pqw-9j4j-h8q3",
+    "module": "extract-zip",
+    "severity": "high",
+    "versions": ["2.0.1"],
+    "fingerprint": "5f672e2defbf3a960b22a494ccee868d21faa6e9617f140f994d759114fbf11a",
+    "expires": "2027-01-22",
+    "reason": "Only reached through WordPress scripts Lighthouse/Puppeteer tooling; the advisory lists 2.0.2 but the registry currently offers 2.0.1. Await a published compatible fix."
+  },
+  {
+    "id": "GHSA-c475-qrg2-pj4r",
+    "module": "basic-ftp",
+    "severity": "high",
+    "versions": ["5.3.1"],
+    "fingerprint": "dadf32c224fa2f46c7aaabe067cc0d543b217c3c12cab8af876c58b31e058a63",
+    "expires": "2027-01-22",
+    "reason": "Reached through WordPress scripts Lighthouse/Puppeteer dependencies; fixed versions cross upstream dependency ranges. Await compatible upstream update."
+  },
+  {
+    "id": "GHSA-qqmp-wf37-98f9",
+    "module": "@opentelemetry/instrumentation-pg",
+    "severity": "moderate",
+    "versions": ["0.51.1"],
+    "fingerprint": "a547b7530b11e9e67e8f0bc3ec895c3ab689f4111d5f42db158e001cb5cff723",
+    "expires": "2027-01-22",
+    "reason": "Reached through WordPress scripts Lighthouse/Puppeteer dependencies; fixed versions cross upstream dependency ranges. Await compatible upstream update."
+  },
+  {
+    "id": "GHSA-qqmp-wf37-98f9",
+    "module": "@opentelemetry/instrumentation-mysql2",
+    "severity": "moderate",
+    "versions": ["0.45.2"],
+    "fingerprint": "bb686348c606a5320ed743d0c2bbbbdea51ee227f4716855d6470649ec0d2940",
+    "expires": "2027-01-22",
+    "reason": "Reached through WordPress scripts Lighthouse/Puppeteer dependencies; fixed versions cross upstream dependency ranges. Await compatible upstream update."
+  },
+  {
+    "id": "GHSA-qqmp-wf37-98f9",
+    "module": "@opentelemetry/instrumentation-knex",
+    "severity": "moderate",
+    "versions": ["0.44.1"],
+    "fingerprint": "4854e08624967ff2a1f2a88f2963315a5bce60237bd4437e2281824d8c37378e",
+    "expires": "2027-01-22",
+    "reason": "Reached through WordPress scripts Lighthouse/Puppeteer dependencies; fixed versions cross upstream dependency ranges. Await compatible upstream update."
+  },
+  {
+    "id": "GHSA-qqmp-wf37-98f9",
+    "module": "@opentelemetry/instrumentation-mysql",
+    "severity": "moderate",
+    "versions": ["0.45.1"],
+    "fingerprint": "c824f9d5c736727649008c743b0e93fd28cecc2fbb02045d56af08aefeb82fc7",
+    "expires": "2027-01-22",
+    "reason": "Reached through WordPress scripts Lighthouse/Puppeteer dependencies; fixed versions cross upstream dependency ranges. Await compatible upstream update."
+  },
+  {
+    "id": "GHSA-qqmp-wf37-98f9",
+    "module": "@opentelemetry/instrumentation-mongoose",
+    "severity": "moderate",
+    "versions": ["0.46.1"],
+    "fingerprint": "694ac78765fa0f5161ac244627db1e4d242859556e6a84b19842a260c76f4709",
+    "expires": "2027-01-22",
+    "reason": "Reached through WordPress scripts Lighthouse/Puppeteer dependencies; fixed versions cross upstream dependency ranges. Await compatible upstream update."
+  },
+  {
+    "id": "GHSA-qqmp-wf37-98f9",
+    "module": "@opentelemetry/instrumentation-tedious",
+    "severity": "moderate",
+    "versions": ["0.18.1"],
+    "fingerprint": "6cf0b3de79308f67824ae26957daa64b1be683a7fa795b31a9ca3f0539d07750",
+    "expires": "2027-01-22",
+    "reason": "Reached through WordPress scripts Lighthouse/Puppeteer dependencies; fixed versions cross upstream dependency ranges. Await compatible upstream update."
+  },
+  {
+    "id": "GHSA-r7fv-28h4-cvq7",
+    "module": "markdown-it",
+    "severity": "high",
+    "versions": ["12.3.2"],
+    "fingerprint": "eb4c1a85341b8390cda50023c01973fab9efbbcb590482f91698481cc62ec131",
+    "expires": "2027-01-22",
+    "reason": "Reached through upstream markdownlint tooling; fixed versions cross the installed major range. Await compatible WordPress scripts update."
+  },
+  {
+    "id": "GHSA-mrhx-c7xc-m3w5",
+    "module": "zod",
+    "severity": "high",
+    "versions": ["3.25.76"],
+    "fingerprint": "39db73b135598da2df3e3d411fac89f479821a2a65b9df8475b9d12e56993731",
+    "expires": "2027-01-22",
+    "reason": "Reached through WordPress scripts Lighthouse/Puppeteer dependencies; fixed versions cross upstream dependency ranges. Await compatible upstream update."
+  },
+  {
+    "id": "GHSA-253c-mchw-3w2r",
+    "module": "markdown-it",
+    "severity": "moderate",
+    "versions": ["12.3.2"],
+    "fingerprint": "eb4c1a85341b8390cda50023c01973fab9efbbcb590482f91698481cc62ec131",
+    "expires": "2027-01-22",
+    "reason": "Reached through upstream markdownlint tooling; fixed versions cross the installed major range. Await compatible WordPress scripts update."
+  },
+  {
+    "id": "GHSA-g3hv-75wg-m249",
+    "module": "minimatch",
+    "severity": "moderate",
+    "versions": ["10.2.6", "9.0.9"],
+    "fingerprint": "62ecb5a02bcf9995e2ec8e0d51fc3eda3486ee03a4aadd60ed084baca1f8432f",
+    "expires": "2027-01-22",
+    "reason": "Reached through build, lint or test tooling; fixed major crosses upstream dependency range. Await compatible upstream update."
+  },
+  {
+    "id": "GHSA-5pm8-86m8-9m6r",
+    "module": "basic-ftp",
+    "severity": "moderate",
+    "versions": ["5.3.1"],
+    "fingerprint": "dadf32c224fa2f46c7aaabe067cc0d543b217c3c12cab8af876c58b31e058a63",
+    "expires": "2027-01-22",
+    "reason": "Reached through WordPress scripts Lighthouse/Puppeteer dependencies; fixed versions cross upstream dependency ranges. Await compatible upstream update."
+  },
+  {
+    "id": "GHSA-r4jh-29pc-gfqr",
+    "module": "basic-ftp",
+    "severity": "moderate",
+    "versions": ["5.3.1"],
+    "fingerprint": "dadf32c224fa2f46c7aaabe067cc0d543b217c3c12cab8af876c58b31e058a63",
+    "expires": "2027-01-22",
+    "reason": "Reached through WordPress scripts Lighthouse/Puppeteer dependencies; fixed versions cross upstream dependency ranges. Await compatible upstream update."
+  },
+  {
+    "id": "GHSA-3g3m-2fjr-6pw4",
+    "module": "glob",
+    "severity": "moderate",
+    "versions": ["10.5.0"],
+    "fingerprint": "2fc089b15175e4cd8158ad957b3685811e73c2ef98b34302e14b7b342e00c14f",
+    "expires": "2027-01-22",
+    "reason": "Reached through build, lint or test tooling; fixed major crosses upstream dependency range. Await compatible upstream update."
+  },
+  {
+    "id": "GHSA-qxr8-q827-836c",
+    "module": "glob",
+    "severity": "moderate",
+    "versions": ["13.0.7"],
+    "fingerprint": "0bf6dc184b08f6390b07aac678773e1ba475029fdf78928de4104c6f58038d4f",
+    "expires": "2027-01-22",
+    "reason": "Reached through build, lint or test tooling; fixed major crosses upstream dependency range. Await compatible upstream update."
+  },
+  {
+    "id": "GHSA-c859-jr93-m5j4",
+    "module": "minimatch",
+    "severity": "moderate",
+    "versions": ["10.2.6", "9.0.9"],
+    "fingerprint": "62ecb5a02bcf9995e2ec8e0d51fc3eda3486ee03a4aadd60ed084baca1f8432f",
+    "expires": "2027-01-22",
+    "reason": "Reached through build, lint or test tooling; fixed major crosses upstream dependency range. Await compatible upstream update."
+  },
+  {
+    "id": "GHSA-4x64-245j-54h4",
+    "module": "css-what",
+    "severity": "moderate",
+    "versions": ["6.2.2"],
+    "fingerprint": "83593f42811f62d7a7c489f84e8aab983ea16f2189a8e2f30a908531ba51710a",
+    "expires": "2027-01-22",
+    "reason": "Reached through the webpack/SVGO CSS build pipeline; fixed major crosses upstream dependency range. Await compatible CSS tooling update."
+  },
+  {
+    "id": "GHSA-2xp8-p559-r942",
+    "module": "css-what",
+    "severity": "moderate",
+    "versions": ["6.2.2"],
+    "fingerprint": "83593f42811f62d7a7c489f84e8aab983ea16f2189a8e2f30a908531ba51710a",
+    "expires": "2027-01-22",
+    "reason": "Reached through the webpack/SVGO CSS build pipeline; fixed major crosses upstream dependency range. Await compatible CSS tooling update."
+  },
+  {
+    "id": "GHSA-9j36-46c5-8qff",
+    "module": "css-what",
+    "severity": "moderate",
+    "versions": ["6.2.2"],
+    "fingerprint": "83593f42811f62d7a7c489f84e8aab983ea16f2189a8e2f30a908531ba51710a",
+    "expires": "2027-01-22",
+    "reason": "Reached through the webpack/SVGO CSS build pipeline; fixed major crosses upstream dependency range. Await compatible CSS tooling update."
+  },
+  {
+    "id": "GHSA-wp8c-jm64-5g84",
+    "module": "parse5",
+    "severity": "high",
+    "versions": ["7.3.0"],
+    "fingerprint": "16ec407dc2a424dc858e73ccd2d8677fa0dbd05bae30a3e2741712ede3a8a37a",
+    "expires": "2027-01-22",
+    "reason": "Reached through the Jest jsdom toolchain; fixed major may affect CommonJS compatibility. Await compatible upstream update."
+  },
+  {
+    "id": "GHSA-42h4-gpjh-8xhf",
+    "module": "domutils",
+    "severity": "high",
+    "versions": ["3.0.1"],
+    "fingerprint": "7fbbcbc5349d8b236edb7c8aea9286df355b7e0d3971811d0bcf15eeaff91c6f",
+    "expires": "2027-01-22",
+    "reason": "Reached through the webpack/SVGO CSS build pipeline; fixed major crosses upstream dependency range. Await compatible CSS tooling update."
+  },
+  {
+    "id": "GHSA-f3vc-4w2g-4762",
+    "module": "domutils",
+    "severity": "moderate",
+    "versions": ["3.0.1"],
+    "fingerprint": "7fbbcbc5349d8b236edb7c8aea9286df355b7e0d3971811d0bcf15eeaff91c6f",
+    "expires": "2027-01-22",
+    "reason": "Reached through the webpack/SVGO CSS build pipeline; fixed major crosses upstream dependency range. Await compatible CSS tooling update."
+  },
+  {
+    "id": "GHSA-5pwf-qwq7-cwxj",
+    "module": "domutils",
+    "severity": "moderate",
+    "versions": ["3.0.1"],
+    "fingerprint": "7fbbcbc5349d8b236edb7c8aea9286df355b7e0d3971811d0bcf15eeaff91c6f",
+    "expires": "2027-01-22",
+    "reason": "Reached through the webpack/SVGO CSS build pipeline; fixed major crosses upstream dependency range. Await compatible CSS tooling update."
+  },
+  {
+    "id": "GHSA-pvqx-4ghw-x6gp",
+    "module": "domutils",
+    "severity": "moderate",
+    "versions": ["3.0.1"],
+    "fingerprint": "7fbbcbc5349d8b236edb7c8aea9286df355b7e0d3971811d0bcf15eeaff91c6f",
+    "expires": "2027-01-22",
+    "reason": "Reached through the webpack/SVGO CSS build pipeline; fixed major crosses upstream dependency range. Await compatible CSS tooling update."
+  },
+  {
+    "id": "GHSA-67qx-9g9r-35qr",
+    "module": "domutils",
+    "severity": "high",
+    "versions": ["3.0.1"],
+    "fingerprint": "7fbbcbc5349d8b236edb7c8aea9286df355b7e0d3971811d0bcf15eeaff91c6f",
+    "expires": "2027-01-22",
+    "reason": "Reached through the webpack/SVGO CSS build pipeline; fixed major crosses upstream dependency range. Await compatible CSS tooling update."
+  }
+]

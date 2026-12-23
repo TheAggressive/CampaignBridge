@@ -35,6 +35,10 @@ class Response_Formatter {
 
 		$items = array();
 		foreach ( (array) $post_ids as $pid ) {
+			$post = get_post( $pid );
+			if ( ! $post instanceof \WP_Post || ! \CampaignBridge\Core\Post_Source_Policy::permits( $post ) ) {
+				continue;
+			}
 			$title_value   = get_post_field( 'post_title', $pid );
 			$title_raw     = is_scalar( $title_value ) ? (string) $title_value : '';
 			$title_decoded = html_entity_decode( $title_raw, ENT_QUOTES, 'UTF-8' );

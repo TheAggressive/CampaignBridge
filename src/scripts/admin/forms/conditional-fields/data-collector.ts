@@ -188,18 +188,6 @@ export class ConditionalDataCollector {
     });
   }
 
-  /**
-   * Get the current validation rules
-   */
-  public getValidationRules(): Record<
-    string,
-    import('./validation').ValidationRule
-  > {
-    // This would need to be exposed from FormValidator
-    // For now, return empty object
-    return {};
-  }
-
   private parseFieldName(fullName: string): string | null {
     const match = fullName.match(new RegExp(`^${this.formId}\\[(.+)\\]$`));
     if (match) {

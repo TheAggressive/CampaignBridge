@@ -60,17 +60,10 @@ class Input_Validator {
 	 * Validate that a post type is allowed based on settings.
 	 *
 	 * @param string $post_type   Post type to check.
-	 * @param string $option_name Settings option name.
 	 * @return bool|WP_Error True if allowed, error if not.
 	 */
-	public static function validate_post_type_allowed( string $post_type, string $option_name ): bool|WP_Error {
-		$post_types_settings = \CampaignBridge\Core\Storage::get_option( $option_name, array() );
-		$allowed_types       = isset( $post_types_settings['included_post_types'] ) && is_array( $post_types_settings['included_post_types'] )
-			? array_map( 'sanitize_key', $post_types_settings['included_post_types'] )
-			: array(); // If no specific types configured, allow all.
-
-		// If specific types are configured, check if the requested type is allowed.
-		if ( ! empty( $allowed_types ) && ! in_array( $post_type, $allowed_types, true ) ) {
+	public static function validate_post_type_allowed( string $post_type ): bool|WP_Error {
+		if ( ! in_array( $post_type, \CampaignBridge\Core\Post_Source_Policy::allowed_types(), true ) ) {
 			return new WP_Error(
 				'post_type_not_allowed',
 				__( 'Post type not allowed for this operation.', 'campaignbridge' ),

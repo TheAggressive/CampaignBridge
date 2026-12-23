@@ -106,7 +106,8 @@ class Admin_Screens_Test extends Test_Case {
 		$_POST                     = array(
 			'post_types'         => array(
 				'form_id'             => 'post_types',
-				'included_post_types' => array( 'post', 'page' ),
+				'included_post_types___post' => '1',
+				'included_post_types___page' => '0',
 			),
 			'post_types_wpnonce' => wp_create_nonce( 'campaignbridge_form_post_types' ),
 		);
@@ -115,16 +116,15 @@ class Admin_Screens_Test extends Test_Case {
 		$this->render_post_types_screen();
 		$output = ob_get_clean();
 
-		// For now, just verify the form renders and contains expected elements
-		// The form submission logic has issues that need to be fixed separately
-		$this->assertStringContainsString( 'Post Types', $output, 'Should contain page title' );
-		$this->assertStringContainsString( 'Save Post Types', $output, 'Should contain submit button' );
-
-		// TODO: Fix form submission logic and re-enable these checks
-		// $this->assertTrue( $form->submitted(), 'Form should be submitted' );
-		// $saved_data = get_option( 'campaignbridge_included_post_types' );
-		// $this->assertIsArray( $saved_data, 'Should save post types data' );
-		// $this->assertStringContainsString( 'Post types configuration saved successfully!', $output, 'Should show success message' );
+		$this->assertSame( array( 'post' ), get_option( 'campaignbridge_included_post_types' ) );
+		$this->assertStringContainsString( 'Save Post Types', $output );
+		$_POST['post_types']['included_post_types___post'] = '0';
+		ob_start();
+		$this->render_post_types_screen();
+		ob_end_clean();
+		$this->assertSame( array(), get_option( 'campaignbridge_included_post_types' ) );
+		$_POST = array();
+		$_SERVER['REQUEST_METHOD'] = 'GET';
 	}
 
 	/**
@@ -132,19 +132,19 @@ class Admin_Screens_Test extends Test_Case {
 	 *
 	 * Status screen should handle non-admin access gracefully.
 	 */
-	public function test_screens_reject_non_admin_users(): void {
+	public function test_settings_submission_rejects_non_admin_users(): void {
 		// Create subscriber user (non-admin)
 		$user_id = $this->create_test_user( array( 'role' => 'subscriber' ) );
 		wp_set_current_user( $user_id );
 
 		$this->simulate_admin_screen_load( 'status' );
 
-		// Status screen should render without throwing exceptions for non-admin users
-		// The screen will show appropriate access denied messages or limited content
-		$this->render_status_screen();
-
-		// Test passes if no exception is thrown
-		$this->assertTrue( true );
+		$security = new \CampaignBridge\Admin\Core\Forms\Form_Security( 'post_types' );
+		$_SERVER['REQUEST_METHOD'] = 'POST';
+		$_POST['post_types_wpnonce'] = wp_create_nonce( 'campaignbridge_form_post_types' );
+		$this->assertFalse( $security->verify_request() );
+		$_POST = array();
+		$_SERVER['REQUEST_METHOD'] = 'GET';
 	}
 
 

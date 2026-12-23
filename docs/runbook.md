@@ -555,3 +555,14 @@ by another request or background job. Nothing was done or sent. Wait the
 `retry_after` seconds (at most five minutes) and try again. A lock left by a
 process that stopped expires on its own; the campaign history then shows
 "Recovered an interrupted operation".
+
+## JavaScript dependency maintenance
+
+The CI audit includes build dependencies because they produce the released
+browser assets. Temporary exceptions in bin/ci/npm-audit-exceptions.json record
+the installed versions, advisory identifier, exact dependency-path fingerprint,
+reason and expiry. A new advisory, changed dependency paths, increased severity
+or expired exception fails the audit. Critical advisories always fail. Both
+production webpack builds also reject any temporarily excepted version in a
+shipped browser bundle. Review outstanding exceptions before their expiry,
+update to compatible patched dependencies, and remove resolved entries.

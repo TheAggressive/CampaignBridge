@@ -76,6 +76,9 @@ deliver.
 | Key change makes credentials unreadable | Envelope key IDs, retired database and external keys, re-encryption verified before write, previous key never deleted by the plugin | `Encryption_Keyring_Test`, `Encryption_Test::test_key_rotation` |
 | Misconfigured external key silently falls back to the database key | Defined but invalid configuration refuses to encrypt or decrypt and never generates a fallback key | `Encryption_Keyring_Test` |
 | Key material or credentials in logs and traces | No stack traces in decryption logs; `#[\SensitiveParameter]` on key, plaintext, and credential arguments; keyrings redact debug output and refuse serialization | `Encryption_Keyring_Test` |
+| Public disclosure of authored email content | Template REST routes require plugin capabilities, campaign-only roles receive published IDs and titles, frontend queries are disabled | Capability_Enforcement_Test, quality-regressions.spec.ts |
+| Diagnostic logs contain private data | Fixed event allowlist, bounded scalar context, no URI query data or raw exceptions, installation-specific rotating debug log | Error_Handler_Test |
+| Disabled or private sources are captured | Shared source-selection policy at picker and snapshot boundaries | REST_API_Test, Admin_Screens_Test |
 | Forged or unauthorized admin form submission | POST only, per-form nonce, `campaignbridge_manage` capability; each configured field sanitized once by type (`sanitize_text_field`, `sanitize_email`, `esc_url_raw`, `wp_kses_post`) and escaped at output. No referer or attack-pattern filters | `Form_Request_Security_Test` |
 | Unsafe file upload | Field MIME allowlist checked against detected content, SVG always refused, size limit, then `wp_handle_upload()`; a failed attachment insert or multi-file upload removes everything it stored | `File_Upload_Security_Test` |
 | Wrong Mailchimp region | Data center parsed from the validated key | `Mailchimp_Provider_Test` |
@@ -95,6 +98,7 @@ deliver.
 | Spoofed client IP bypasses throttling | `REMOTE_ADDR` default, trusted filter opt-in | `Rate_Limiter_Test` |
 | Compromised moving Action tag | Full-SHA workflow pins | `bin/ci/check-action-pins.sh` |
 | Support diagnostics disclose credentials or private records | Manager-only export; explicit allowlist of aggregate and normalized values; fresh per-bundle HMAC references; bounded samples and non-cacheable attachment | `Support_Bundle_Test`, `CLI_Commands_Test` |
+| Vulnerable npm tooling or bundled dependencies | Full lockfile advisory scan, expiring exceptions tied to exact versions and dependency paths, automatic rejection of exception versions in emitted browser assets | bin/ci/npm-audit-rules.test.mjs, production webpack build |
 | Development files or secrets ship | Allowlist package and archive verification | `bin/release/verify-package.sh` |
 
 ## Remote draft drift and tampering

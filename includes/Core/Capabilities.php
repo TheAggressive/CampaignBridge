@@ -137,21 +137,39 @@ final class Capabilities {
 		\update_option( self::SCHEMA_OPTION, self::SCHEMA_VERSION );
 	}
 
-	/**
-	 * Remove every CampaignBridge capability from the administrator role.
-	 *
-	 * @return void
-	 */
+	/** Remove plugin capabilities from roles and individual users on uninstall. */
 	public static function unregister(): void {
-		$role = \get_role( 'administrator' );
-		if ( null === $role ) {
-			return;
-		}
-
-		foreach ( self::ALL as $cap ) {
-			if ( $role->has_cap( $cap ) ) {
-				$role->remove_cap( $cap );
+		foreach ( array_keys( wp_roles()->roles ) as $role_name ) {
+			$role = \get_role( $role_name );
+			if ( null === $role ) {
+				continue;
+			}
+			foreach ( self::ALL as $cap ) {
+				if ( $role->has_cap( $cap ) ) {
+					$role->remove_cap( $cap );
+				}
 			}
 		}
+
+		$offset = 0;
+		do {
+			$users = get_users(
+				array(
+					'number'  => 100,
+					'offset'  => $offset,
+					'orderby' => 'ID',
+					'order'   => 'ASC',
+				)
+			);
+			foreach ( $users as $user ) {
+				foreach ( self::ALL as $cap ) {
+					if ( array_key_exists( $cap, $user->caps ) ) {
+						$user->remove_cap( $cap );
+					}
+				}
+			}
+			$count   = count( $users );
+			$offset += $count;
+		} while ( 100 === $count );
 	}
 }

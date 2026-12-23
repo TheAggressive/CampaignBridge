@@ -155,7 +155,7 @@ class Routes extends Abstract_Rest_Controller {
 			array(
 				'methods'             => 'GET',
 				'callback'            => array( __CLASS__, 'r_posts' ),
-				'permission_callback' => array( __CLASS__, 'can_manage' ),
+				'permission_callback' => array( __CLASS__, 'can_select_content' ),
 				'args'                => array(
 					'post_type' => array(
 						'type'              => 'string',
@@ -187,9 +187,14 @@ class Routes extends Abstract_Rest_Controller {
 			array(
 				'methods'             => 'GET',
 				'callback'            => array( __CLASS__, 'r_post_types' ),
-				'permission_callback' => array( __CLASS__, 'can_manage' ),
+				'permission_callback' => array( __CLASS__, 'can_select_content' ),
 			)
 		);
+	}
+
+	/** Allow template authors and plugin managers to list public email sources. */
+	public static function can_select_content(): bool {
+		return self::can_edit_templates() || self::can_manage();
 	}
 
 	/**
@@ -269,7 +274,7 @@ class Routes extends Abstract_Rest_Controller {
 		$post_type = $validated_post_type;
 
 		// Check if post type is allowed.
-		$allowed_check = Input_Validator::validate_post_type_allowed( $post_type, 'campaignbridge_included_post_types' );
+		$allowed_check = Input_Validator::validate_post_type_allowed( $post_type );
 		if ( is_wp_error( $allowed_check ) ) {
 			return $allowed_check;
 		}
@@ -303,6 +308,7 @@ class Routes extends Abstract_Rest_Controller {
 			'post_type'              => $post_type,
 			'posts_per_page'         => Rest_Constants::POSTS_PER_PAGE,
 			'post_status'            => 'publish',
+			'has_password'           => false,
 			'orderby'                => 'date',
 			'order'                  => 'DESC',
 			'fields'                 => 'ids',
@@ -314,7 +320,7 @@ class Routes extends Abstract_Rest_Controller {
 	}
 
 	/**
-	 * GET /post-types endpoint: allowed public post types, excluding pages and attachments.
+	 * GET /post-types endpoint: allowed public post types, excluding attachments.
 	 *
 	 * @return \WP_REST_Response|\WP_Error
 	 */
@@ -325,38 +331,9 @@ class Routes extends Abstract_Rest_Controller {
 			return $rate_limit;
 		}
 
-		// Get Post_Types settings instead of main settings.
-		$post_types_settings = \CampaignBridge\Core\Storage::get_option( 'campaignbridge_included_post_types', array() );
-
-		// Get included post types (default to all public if none specified).
-		$included_types = array();
-		if ( isset( $post_types_settings['included_post_types'] ) && is_array( $post_types_settings['included_post_types'] ) ) {
-			foreach ( $post_types_settings['included_post_types'] as $post_type ) {
-				$sanitized = sanitize_key( $post_type );
-				// Additional validation: ensure post type contains only alphanumeric characters and underscores.
-				if ( preg_match( '/^[a-zA-Z0-9_]+$/', $sanitized ) ) {
-					$included_types[] = $sanitized;
-				}
-			}
-		}
-
-		// If no post types are explicitly included, include all public post types (excluding page and attachment).
-		if ( empty( $included_types ) ) {
-			$all_public = get_post_types( array( 'public' => true ), 'names' );
-			// Exclude page and attachment (media) post types.
-			$excluded_types = array( 'page', 'attachment' );
-			$all_public     = array_diff( $all_public, $excluded_types );
-			$included_types = array_values( $all_public );
-		}
-
-		// Get post type objects and filter.
-		$objs = get_post_types( array( 'public' => true ), 'objects' );
-		$objs = array_filter(
-			$objs,
-			function ( $obj ) use ( $included_types ) {
-				return in_array( $obj->name, $included_types, true ) &&
-						! in_array( $obj->name, array( 'page', 'attachment' ), true );
-			}
+		$objs = array_intersect_key(
+			\CampaignBridge\Core\Post_Source_Policy::available_types(),
+			array_flip( \CampaignBridge\Core\Post_Source_Policy::allowed_types() )
 		);
 
 		// Format response.
