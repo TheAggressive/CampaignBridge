@@ -1,3 +1,32 @@
+/** Support download uses the same local health sources as the dashboard. */
+.campaignbridge-status__support {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  align-items: center;
+  gap: 14px;
+  padding: 16px 20px;
+  margin-bottom: 20px;
+
+  h2 {
+    margin: 0 0 4px;
+    color: var(--cb-admin-ink);
+    font-size: 16px;
+    font-weight: 650;
+  }
+
+  p {
+    margin: 0;
+    color: var(--cb-admin-muted);
+    font-size: 13px;
+  }
+
+  .button {
+    color: var(--cb-admin-primary);
+    border-color: var(--cb-admin-primary);
+  }
+}
+
 /** Stored operational health and system details. */
 .campaignbridge-status__content {
   display: grid;

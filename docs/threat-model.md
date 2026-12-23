@@ -94,6 +94,7 @@ deliver.
 | Operational history accumulates or cleanup destroys recovery evidence | Manager-controlled, bounded age-based expiration for successful jobs and audit events; stopped or active jobs and authoritative campaign records are preserved; malformed settings suspend cleanup | `Retention_Policy_Test`, `Admin_Form_Screens_Test`, `Campaign_Schema_Migration_Test` |
 | Spoofed client IP bypasses throttling | `REMOTE_ADDR` default, trusted filter opt-in | `Rate_Limiter_Test` |
 | Compromised moving Action tag | Full-SHA workflow pins | `bin/ci/check-action-pins.sh` |
+| Support diagnostics disclose credentials or private records | Manager-only export; explicit allowlist of aggregate and normalized values; fresh per-bundle HMAC references; bounded samples and non-cacheable attachment | `Support_Bundle_Test`, `CLI_Commands_Test` |
 | Development files or secrets ship | Allowlist package and archive verification | `bin/release/verify-package.sh` |
 
 ## Remote draft drift and tampering

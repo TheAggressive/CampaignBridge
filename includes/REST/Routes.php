@@ -137,6 +137,7 @@ class Routes extends Abstract_Rest_Controller {
 		( new Campaign_Report_Routes() )->register();
 		( new Campaign_Snapshot_Routes() )->register();
 		( new Onboarding_Routes() )->register();
+		( new Support_Bundle_Routes() )->register();
 
 		self::$provider_discovery_routes->register();
 		( new Provider_Webhook_Routes() )->register();

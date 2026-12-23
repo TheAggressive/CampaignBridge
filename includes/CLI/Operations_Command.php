@@ -11,6 +11,7 @@ namespace CampaignBridge\CLI;
 
 use CampaignBridge\Core\Capabilities;
 use CampaignBridge\Services\Operations\Operations_Factory;
+use CampaignBridge\Services\Operations\Support_Bundle;
 
 if ( ! defined( 'ABSPATH' ) ) {
 	exit;
@@ -30,6 +31,23 @@ final class Operations_Command extends Command {
 				$this->actor( Capabilities::MANAGE );
 
 				return Operations_Factory::diagnostics();
+			}
+		);
+	}
+
+	/**
+	 * Print the same redacted support bundle available from Status.
+	 *
+	 * @subcommand support-bundle
+	 * @param array<int, string>         $args Positional arguments.
+	 * @param array<string, string|bool> $assoc_args Options.
+	 */
+	public function support_bundle( array $args, array $assoc_args ): void {
+		$this->respond(
+			function (): array {
+				$this->actor( Capabilities::MANAGE );
+
+				return ( new Support_Bundle() )->create();
 			}
 		);
 	}

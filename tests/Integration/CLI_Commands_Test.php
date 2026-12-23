@@ -85,7 +85,7 @@ final class CLI_Commands_Test extends Test_Case {
 	public function test_commands_require_a_named_user_with_the_normal_capability(): void {
 		foreach ( array( 0, $this->create_test_user( array( 'role' => 'subscriber' ) ) ) as $user ) {
 			wp_set_current_user( $user );
-			foreach ( array( 'jobs list', 'jobs show job-one', 'jobs retry job-one', 'jobs cancel job-one --yes', 'diagnostics', 'connection check', 'campaign reconcile campaign-one' ) as $command ) {
+			foreach ( array( 'jobs list', 'jobs show job-one', 'jobs retry job-one', 'jobs cancel job-one --yes', 'diagnostics', 'support-bundle', 'connection check', 'campaign reconcile campaign-one' ) as $command ) {
 				$result = $this->command( $command );
 				self::assertSame( 1, $result->return_code, $command );
 				self::assertSame( '', $result->stdout );
@@ -232,6 +232,21 @@ final class CLI_Commands_Test extends Test_Case {
 		self::assertSame( 1, $data['job_counts']['queued'] );
 		self::assertTrue( $data['mailchimp']['connected'] );
 		foreach ( array( $this->api_key(), 'subscriber@example.com', 'private-body', 'Authorization', 'Bearer', 'payload', 'account_details', 'ciphertext' ) as $private ) {
+			self::assertStringNotContainsString( $private, $result->stdout );
+		}
+		self::assertSame( array(), $this->requests );
+	}
+
+	public function test_support_bundle_uses_the_same_redacted_projection(): void {
+		$this->connection();
+		$this->job( 'job-private-support' );
+		$result = $this->command( 'support-bundle' );
+		self::assertSame( 0, $result->return_code, $result->stderr );
+		$data = json_decode( $result->stdout, true );
+		self::assertSame( 1, $data['bundle_version'] );
+		self::assertSame( 1, $data['health']['background']['counts']['queued'] );
+		self::assertCount( 1, $data['recovery_jobs']['jobs'] );
+		foreach ( array( $this->api_key(), 'subscriber@example.com', 'private-body', 'job-private-support', 'account_details' ) as $private ) {
 			self::assertStringNotContainsString( $private, $result->stdout );
 		}
 		self::assertSame( array(), $this->requests );
