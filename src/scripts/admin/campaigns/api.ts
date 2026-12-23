@@ -126,17 +126,20 @@ export async function listTemplates(
   >({
     path: withQuery(`/wp/v2/${restBase}`, {
       status: 'publish',
-      per_page: 100,
-      orderby: 'title',
+      // apiFetch follows WordPress pagination links for per_page=-1.
+      per_page: -1,
+      orderby: 'id',
       order: 'asc',
       _fields: 'id,title',
     }),
   });
 
-  return templates.map(template => ({
-    id: template.id,
-    title: decodeTitle(template.title.rendered),
-  }));
+  return templates
+    .map(template => ({
+      id: template.id,
+      title: decodeTitle(template.title.rendered),
+    }))
+    .sort((a, b) => a.title.localeCompare(b.title) || a.id - b.id);
 }
 
 /** Cached audiences, or a fresh provider read when `refresh` is set. */

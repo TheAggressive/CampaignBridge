@@ -157,18 +157,34 @@ class Routes extends Abstract_Rest_Controller {
 				'callback'            => array( __CLASS__, 'r_posts' ),
 				'permission_callback' => array( __CLASS__, 'can_select_content' ),
 				'args'                => array(
-					'post_type' => array(
+					'post_type'   => array(
 						'type'              => 'string',
 						'required'          => false,
 						'sanitize_callback' => array( __CLASS__, 'sanitize_post_type' ),
 						'validate_callback' => array( __CLASS__, 'validate_post_type' ),
 					),
-					'maxWords'  => array(
+					'maxWords'    => array(
 						'type'              => 'integer',
 						'required'          => false,
 						'default'           => Rest_Constants::DEFAULT_EXCERPT_MAX_WORDS,
 						'sanitize_callback' => array( __CLASS__, 'sanitize_max_words' ),
 						'validate_callback' => array( __CLASS__, 'validate_max_words' ),
+					),
+					'page'        => array(
+						'type'    => 'integer',
+						'default' => 1,
+						'minimum' => 1,
+						'maximum' => 1000000,
+					),
+					'search'      => array(
+						'type'      => 'string',
+						'default'   => '',
+						'maxLength' => 200,
+					),
+					'selected_id' => array(
+						'type'    => 'integer',
+						'default' => 0,
+						'minimum' => 0,
 					),
 				),
 			)
@@ -283,7 +299,9 @@ class Routes extends Abstract_Rest_Controller {
 		$max_words = (int) $req->get_param( 'maxWords' );
 
 		// Get and format posts.
-		$post_ids = get_posts( self::get_posts_query_args( $post_type ) );
+		$page     = (int) $req->get_param( 'page' );
+		$search   = (string) $req->get_param( 'search' );
+		$post_ids = get_posts( self::get_posts_query_args( $post_type, $page, $search ) );
 		// Since we use 'fields' => 'ids' in query args, all values should be integers.
 
 		/**
@@ -291,26 +309,43 @@ class Routes extends Abstract_Rest_Controller {
 		 *
 		 * @var array<int> $post_ids
 		 */
-		$int_post_ids = array_map( 'intval', $post_ids );
-		$items        = Response_Formatter::format_posts_response( $int_post_ids, $max_words );
+		$has_more     = count( $post_ids ) > Rest_Constants::POSTS_PER_PAGE;
+		$int_post_ids = array_map( 'intval', array_slice( $post_ids, 0, Rest_Constants::POSTS_PER_PAGE ) );
+		$selected_id  = (int) $req->get_param( 'selected_id' );
+		if ( 0 < $selected_id && ! in_array( $selected_id, $int_post_ids, true ) && get_post_type( $selected_id ) === $post_type ) {
+			// The formatter applies the same public-content policy to the current selection.
+			array_unshift( $int_post_ids, $selected_id );
+		}
+		$items = Response_Formatter::format_posts_response( $int_post_ids, $max_words );
 
-		return self::ensure_response( array( 'items' => $items ) );
+		return self::ensure_response(
+			array(
+				'items'    => $items,
+				'has_more' => $has_more,
+			)
+		);
 	}
 
 	/**
 	 * Get query arguments for posts endpoint.
 	 *
 	 * @param string $post_type Post type to query.
+	 * @param int    $page      One-based page number.
+	 * @param string $search    Optional search terms.
 	 * @return array<string, mixed> Query arguments array.
 	 */
-	private static function get_posts_query_args( string $post_type ): array {
+	private static function get_posts_query_args( string $post_type, int $page, string $search ): array {
 		return array(
 			'post_type'              => $post_type,
-			'posts_per_page'         => Rest_Constants::POSTS_PER_PAGE,
+			'posts_per_page'         => Rest_Constants::POSTS_PER_PAGE + 1,
+			'offset'                 => ( $page - 1 ) * Rest_Constants::POSTS_PER_PAGE,
+			's'                      => $search,
 			'post_status'            => 'publish',
 			'has_password'           => false,
-			'orderby'                => 'date',
-			'order'                  => 'DESC',
+			'orderby'                => array(
+				'date' => 'DESC',
+				'ID'   => 'DESC',
+			),
 			'fields'                 => 'ids',
 			'no_found_rows'          => true,
 			'update_post_meta_cache' => false,

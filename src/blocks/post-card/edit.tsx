@@ -7,18 +7,26 @@ import {
 } from '@wordpress/block-editor';
 import { createBlocksFromInnerBlocksTemplate } from '@wordpress/blocks';
 import {
+  Button,
+  Notice,
   PanelBody,
+  SearchControl,
   SelectControl,
   Spinner,
   ToolbarGroup,
 } from '@wordpress/components';
 import { useDispatch, useSelect } from '@wordpress/data';
 import { useEffect, useState } from '@wordpress/element';
+import { decodeEntities } from '@wordpress/html-entities';
 import { __ } from '@wordpress/i18n';
 import { layout as LayoutIcon } from '@wordpress/icons';
 import type { ComponentType } from 'react';
 
-import { fetchPosts, type PostItem } from '../shared/posts';
+import {
+  DEFAULT_EXCERPT_MAX_WORDS,
+  fetchPosts,
+  type PostItem,
+} from '../shared/posts';
 import { fetchPostTypes, type PostTypeItem } from '../shared/post-types';
 import { useAnnouncement } from '../shared/use-announcement';
 import { POST_CARD_ALLOWED_BLOCKS, POST_CARD_TEMPLATE } from './config';
@@ -42,6 +50,11 @@ export default function Edit({
   const [postTypes, setPostTypes] = useState<PostTypeItem[]>([]);
   const [posts, setPosts] = useState<PostItem[]>([]);
   const [loading, setLoading] = useState(false);
+  const [page, setPage] = useState(1);
+  const [search, setSearch] = useState('');
+  const [hasMore, setHasMore] = useState(false);
+  const [loadError, setLoadError] = useState(false);
+  const [refresh, setRefresh] = useState(0);
   const { region: announcementRegion, announce } = useAnnouncement();
   const isSelected = useSelect(
     select => select(blockEditorStore).getSelectedBlockClientId() === clientId,
@@ -82,41 +95,58 @@ export default function Edit({
     let active = true;
     setLoading(true);
     announce(__('Loading posts…', 'campaignbridge'));
-    fetchPosts(postType)
-      .then(items => {
-        if (active) {
-          setPosts(items);
-          announce(
-            items.length > 0
-              ? __('Posts loaded.', 'campaignbridge')
-              : __('No posts found.', 'campaignbridge')
-          );
-        }
-      })
-      .catch(() => {
-        if (active) {
-          setPosts([]);
-          announce(__('Failed to load posts.', 'campaignbridge'));
-        }
-      })
-      .finally(() => {
-        if (active) setLoading(false);
-      });
+    setLoadError(false);
+    const timer = window.setTimeout(
+      () => {
+        fetchPosts(
+          postType,
+          DEFAULT_EXCERPT_MAX_WORDS,
+          page,
+          search.trim(),
+          postId
+        )
+          .then(({ items, has_more }) => {
+            if (active) {
+              setPosts(items);
+              setHasMore(has_more);
+              announce(
+                items.length > 0
+                  ? __('Posts loaded.', 'campaignbridge')
+                  : __('No posts found.', 'campaignbridge')
+              );
+            }
+          })
+          .catch(() => {
+            if (active) {
+              setPosts([]);
+              setHasMore(false);
+              setLoadError(true);
+              announce(__('Failed to load posts.', 'campaignbridge'));
+            }
+          })
+          .finally(() => {
+            if (active) setLoading(false);
+          });
+      },
+      search ? 500 : 0
+    );
 
     return () => {
       active = false;
+      window.clearTimeout(timer);
     };
-  }, [isSelected, postType, announce]);
+  }, [isSelected, postType, postId, page, search, refresh, announce]);
 
   const postTypeOptions = postTypes.map(item => ({
     label: item.label ?? String(item.id),
     value: String(item.id),
   }));
   const postOptions = posts.map(item => ({
-    label:
+    label: decodeEntities(
       typeof item.title === 'string'
         ? item.title
-        : item.title?.rendered || item.label || String(item.id),
+        : item.title?.rendered || item.label || String(item.id)
+    ),
     value: String(item.id),
   }));
   const {
@@ -182,9 +212,21 @@ export default function Edit({
             label={__('Post type', 'campaignbridge')}
             value={postType}
             options={postTypeOptions}
-            onChange={value => setAttributes({ postType: value, postId: 0 })}
+            onChange={value => {
+              setPage(1);
+              setSearch('');
+              setAttributes({ postType: value, postId: 0 });
+            }}
             __next40pxDefaultSize
             __nextHasNoMarginBottom
+          />
+          <SearchControl
+            label={__('Search posts', 'campaignbridge')}
+            value={search}
+            onChange={value => {
+              setPage(1);
+              setSearch(value.slice(0, 200));
+            }}
           />
           <SelectControl
             label={__('Post', 'campaignbridge')}
@@ -192,6 +234,15 @@ export default function Edit({
             options={[
               { label: __('Select a post', 'campaignbridge'), value: '0' },
               ...postOptions,
+              ...(postId &&
+              !postOptions.some(option => option.value === String(postId))
+                ? [
+                    {
+                      label: __('Selected post unavailable', 'campaignbridge'),
+                      value: String(postId),
+                    },
+                  ]
+                : []),
             ]}
             onChange={value => setAttributes({ postId: Number(value) || 0 })}
             disabled={loading}
@@ -199,6 +250,35 @@ export default function Edit({
             __nextHasNoMarginBottom
           />
           {loading && <Spinner />}
+          {loadError && (
+            <Notice status='error' isDismissible={false}>
+              {__('Failed to load posts.', 'campaignbridge')}
+              <Button
+                variant='link'
+                onClick={() => setRefresh(value => value + 1)}
+              >
+                {__('Retry', 'campaignbridge')}
+              </Button>
+            </Notice>
+          )}
+          {(page > 1 || hasMore) && (
+            <div>
+              <Button
+                variant='secondary'
+                disabled={loading || page === 1}
+                onClick={() => setPage(value => value - 1)}
+              >
+                {__('Previous posts', 'campaignbridge')}
+              </Button>
+              <Button
+                variant='secondary'
+                disabled={loading || !hasMore}
+                onClick={() => setPage(value => value + 1)}
+              >
+                {__('Next posts', 'campaignbridge')}
+              </Button>
+            </div>
+          )}
         </PanelBody>
       </InspectorControls>
       <div {...innerBlocksProps} />
