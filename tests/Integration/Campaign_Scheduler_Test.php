@@ -127,6 +127,14 @@ final class Stale_Attempt_View implements Delivery_Attempt_Source {
 		return array();
 	}
 
+	public function matching_attempts( string $campaign_id, array $operations, array $statuses ): ?array {
+		return array();
+	}
+
+	public function count_operation_since( string $campaign_id, string $operation, string $since ): ?int {
+		return $this->inner->count_operation_since( $campaign_id, $operation, $since );
+	}
+
 	public function count_for_campaign( string $campaign_id ): int {
 		return 0;
 	}
@@ -403,6 +411,47 @@ final class Campaign_Scheduler_Test extends Test_Case {
 		self::assertSame( Campaign_Workflow_Error::INVALID_STATE, $second->error()?->code(), 'A scheduled campaign cannot be scheduled again.' );
 		self::assertCount( 1, $this->gateway->calls );
 		self::assertCount( 1, $this->delivery_attempts( $campaign->id() ) );
+	}
+
+	public function test_older_pending_delivery_blocks_new_delivery_even_beyond_the_history_page(): void {
+		$campaign = $this->provider_draft_campaign();
+		$now = $this->clock->now();
+		$attempt = Delivery_Attempt::from_array(
+			array(
+				'schema_version'     => 1,
+				'id'                 => 'old-pending-send',
+				'campaign_id'        => $campaign->id(),
+				'operation'          => 'send',
+				'idempotency_key'    => 'old-pending-send',
+				'status'             => 'pending',
+				'retryability'       => 'unknown',
+				'remote_correlation' => 'mc0001',
+				'created_at'         => $now,
+				'updated_at'         => $now,
+			)
+		);
+		self::assertTrue( $this->attempts->add( $attempt ) );
+		++$this->clock->now;
+		for ( $i = 0; $i < 101; ++$i ) {
+			$history = Delivery_Attempt::from_array(
+				array(
+					'schema_version'     => 1,
+					'id'                 => "history-test-{$i}",
+					'campaign_id'        => $campaign->id(),
+					'operation'          => 'test_send',
+					'idempotency_key'    => "history-test-{$i}",
+					'status'             => 'failed',
+					'retryability'       => 'retryable',
+					'remote_correlation' => null,
+					'created_at'         => $this->clock->now(),
+					'updated_at'         => $this->clock->now(),
+				)
+			);
+			self::assertTrue( $this->attempts->add( $history ) );
+		}
+		$result = $this->scheduler->send( $this->sender, $campaign->id(), $campaign->version(), self::AUDIENCE, 'new-send', self::settings() );
+		self::assertSame( Campaign_Workflow_Error::RECONCILIATION_REQUIRED, $result->error()?->code() );
+		self::assertSame( array(), $this->gateway->calls );
 	}
 
 	public function test_a_concurrent_request_is_refused_while_one_is_in_flight(): void {

@@ -225,6 +225,25 @@ final class Campaign_Reconciler_Test extends Test_Case {
 		parent::tearDown();
 	}
 
+	/** @dataProvider unexpected_audiences */
+	public function test_reconciling_a_delivery_to_a_different_audience_does_not_settle_the_attempt( string $audience, bool $segmented ): void {
+		$campaign = $this->unknown_after( 'schedule' );
+		$this->provider_reports( Remote_Draft_State::SCHEDULED, self::SEND_AT );
+		$this->drafts->remote_audience = $audience;
+		$this->drafts->remote_segmented = $segmented;
+		$result = $this->reconciler->reconcile( $this->sender, $campaign->id(), self::settings() );
+		self::assertSame( Campaign_Workflow_Error::RECONCILIATION_REQUIRED, $result->error()?->code() );
+		self::assertSame( Campaign_State::UNKNOWN, $this->campaigns->get( $campaign->id() )?->state() );
+		self::assertSame( 'unknown', $this->attempts->find_idempotency( $campaign->id(), 'schedule', 'schedule-1' )?->status() );
+	}
+
+	public static function unexpected_audiences(): array {
+		return array(
+			'different audience' => array( 'different-audience', false ),
+			'segmented audience' => array( self::AUDIENCE, true ),
+		);
+	}
+
 	public function test_a_timed_out_schedule_the_provider_accepted_becomes_scheduled_without_another_call(): void {
 		$campaign = $this->unknown_after( 'schedule' );
 		$this->provider_reports( Remote_Draft_State::SCHEDULED, self::SEND_AT );
@@ -601,6 +620,35 @@ final class Campaign_Reconciler_Test extends Test_Case {
 		self::assertSame( array( 'succeeded', 'mc7777' ), array( $result->resolved_attempts()[0]->status(), $result->resolved_attempts()[0]->remote_correlation() ) );
 		self::assertSame( Campaign_State::APPROVED, $this->campaigns->get( $campaign->id() )?->state(), 'The handoff, not reconciliation, finishes the draft.' );
 		self::assertSame( 0, $this->drafts->creates );
+	}
+
+	public function test_an_older_unconfirmed_create_can_be_reconciled_beyond_the_history_page(): void {
+		$campaign = $this->approved_campaign();
+		$attempt  = $this->add_attempt( $campaign, Delivery_Operation::CREATE_DRAFT, 'unknown', null );
+		++$this->clock->now;
+		for ( $i = 0; $i < 101; ++$i ) {
+			$history = Delivery_Attempt::from_array(
+				array_merge(
+					$attempt->to_array(),
+					array(
+						'id'              => "history-test-{$i}",
+						'operation'       => Delivery_Operation::TEST_SEND,
+						'idempotency_key' => "history-test-{$i}",
+						'status'          => 'failed',
+						'retryability'    => 'retryable',
+						'created_at'      => $this->clock->now(),
+						'updated_at'      => $this->clock->now(),
+					)
+				)
+			);
+			self::assertTrue( $this->attempts->add( $history ) );
+		}
+		$this->drafts->found = Remote_Draft_Matches::create( array( 'mc7777' ), true );
+		$result = $this->reconciler->reconcile( $this->sender, $campaign->id(), self::settings() );
+
+		self::assertTrue( $result->is_success() );
+		self::assertSame( 'mc7777', $result->reference()?->remote_id() );
+		self::assertSame( 'succeeded', $this->attempts->get( $attempt->id() )?->status() );
 	}
 
 	public function test_an_unconfirmed_draft_create_is_settled_as_failed_only_after_a_complete_search_and_the_settle_time(): void {

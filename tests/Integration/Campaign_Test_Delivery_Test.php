@@ -13,6 +13,7 @@ use CampaignBridge\Domain\Campaign\Audit_Event;
 use CampaignBridge\Domain\Campaign\Campaign;
 use CampaignBridge\Domain\Campaign\Campaign_State;
 use CampaignBridge\Domain\Campaign\Delivery_Policy;
+use CampaignBridge\Domain\Campaign\Delivery_Attempt;
 use CampaignBridge\Domain\Campaign\Provider_Error;
 use CampaignBridge\Domain\Campaign\Provider_Error_Category;
 use CampaignBridge\Domain\Campaign\Remote_Campaign_Reference;
@@ -64,6 +65,8 @@ final class Scripted_Test_Gateway implements Provider_Test_Gateway {
 	/** @var array<int, Action_Outcome> Outcomes for successive sends; empty means sent. */
 	public array $outcomes = array();
 
+	public ?\Closure $during_send = null;
+
 	public function slug(): string {
 		return 'mailchimp';
 	}
@@ -75,6 +78,9 @@ final class Scripted_Test_Gateway implements Provider_Test_Gateway {
 			'delivery'  => $delivery,
 		);
 
+		if ( null !== $this->during_send ) {
+			( $this->during_send )();
+		}
 		return array_shift( $this->outcomes ) ?? Action_Outcome::accepted();
 	}
 }
@@ -348,6 +354,76 @@ final class Campaign_Test_Delivery_Test extends Test_Case {
 		$this->clock->now += Campaign_Test_Delivery::QUOTA_WINDOW + 1;
 		self::assertTrue( $this->delivery->send_test( $other, $campaign->id(), array( 'qa@example.com' ), 'html', 'test-key-over', self::settings() )->is_success() );
 		self::assertSame( Campaign_Test_Delivery::QUOTA + 1, $this->gateway->sends );
+	}
+
+	public function test_quota_counts_tests_even_when_newer_other_attempts_fill_the_history_page(): void {
+		$campaign = $this->provider_draft_campaign();
+		for ( $i = 0; $i < Campaign_Test_Delivery::QUOTA; ++$i ) {
+			self::assertTrue( $this->delivery->send_test( $this->tester, $campaign->id(), array( 'qa@example.com' ), 'html', "quota-test-{$i}", self::settings() )->is_success() );
+		}
+		++$this->clock->now;
+		for ( $i = 0; $i < 101; ++$i ) {
+			$history = Delivery_Attempt::from_array(
+				array(
+					'schema_version'     => 1,
+					'id'                 => "history-schedule-{$i}",
+					'campaign_id'        => $campaign->id(),
+					'operation'          => 'schedule',
+					'idempotency_key'    => "history-schedule-{$i}",
+					'status'             => 'failed',
+					'retryability'       => 'retryable',
+					'remote_correlation' => null,
+					'created_at'         => $this->clock->now(),
+					'updated_at'         => $this->clock->now(),
+				)
+			);
+			self::assertTrue( $this->attempts->add( $history ) );
+		}
+		$result = $this->delivery->send_test( $this->tester, $campaign->id(), array( 'qa@example.com' ), 'html', 'quota-overflow', self::settings() );
+		self::assertSame( Campaign_Workflow_Error::RATE_LIMITED, $result->error()?->code() );
+		self::assertSame( Campaign_Test_Delivery::QUOTA, $this->gateway->sends );
+	}
+
+	/** @dataProvider quota_read_failures */
+	public function test_unavailable_quota_evidence_prevents_a_test_send( int $failed_read, ?string $expected_attempt_status ): void {
+		$campaign   = $this->provider_draft_campaign();
+		$table      = Schema_Manager::table( 'delivery_attempts' );
+		$reads      = 0;
+		$fail_count = static function ( string $query ) use ( $table, $failed_read, &$reads ): string {
+			if ( str_starts_with( $query, "SELECT COUNT(*) FROM {$table} WHERE campaign_id" ) && $failed_read === ++$reads ) {
+				return 'SELECT NULL';
+			}
+			return $query;
+		};
+		add_filter( 'query', $fail_count );
+		try {
+			$result = $this->delivery->send_test( $this->tester, $campaign->id(), array( 'qa@example.com' ), 'html', 'unavailable-quota', self::settings() );
+		} finally {
+			remove_filter( 'query', $fail_count );
+		}
+		self::assertSame( Campaign_Workflow_Error::PERSISTENCE_FAILED, $result->error()?->code() );
+		self::assertSame( 0, $this->gateway->sends );
+		self::assertSame( $expected_attempt_status, $this->attempts->find_idempotency( $campaign->id(), 'test_send', 'unavailable-quota' )?->status() );
+	}
+
+	public static function quota_read_failures(): array {
+		return array(
+			'before claim' => array( 1, null ),
+			'after claim'  => array( 2, 'failed' ),
+		);
+	}
+
+	public function test_provider_exception_is_recorded_as_an_unconfirmed_test(): void {
+		$campaign = $this->provider_draft_campaign();
+		$this->gateway->during_send = static function (): void {
+			throw new \RuntimeException( 'Synthetic error after remote test call' );
+		};
+		$result = $this->delivery->send_test( $this->tester, $campaign->id(), array( 'qa@example.com' ), 'html', 'exception-key', self::settings() );
+		self::assertSame( Campaign_Workflow_Error::RECONCILIATION_REQUIRED, $result->error()?->code() );
+		self::assertSame( 'unknown', $this->attempts->find_idempotency( $campaign->id(), 'test_send', 'exception-key' )?->status() );
+		$replay = $this->delivery->send_test( $this->tester, $campaign->id(), array( 'qa@example.com' ), 'html', 'exception-key', self::settings() );
+		self::assertSame( Campaign_Workflow_Error::RECONCILIATION_REQUIRED, $replay->error()?->code() );
+		self::assertSame( 1, $this->gateway->sends );
 	}
 
 	public function test_concurrent_requests_for_the_last_quota_slot_send_only_one_test(): void {

@@ -207,6 +207,27 @@ final class Provider_Webhook_Test extends Test_Case {
 		self::assertSame( 0, $this->actions( 'send' ) );
 	}
 
+	public function test_webhook_can_be_retried_when_its_job_could_not_be_written(): void {
+		$campaign = $this->scheduled_campaign();
+		self::store_secret( self::SECRET );
+		$body = self::campaign_event( 'mc0042' );
+		$now = time();
+		wp_set_current_user( 0 );
+		$jobs_table = Schema_Manager::table( 'jobs' );
+		$refuse_insert = static function ( string $query ) use ( $jobs_table ): string {
+			return str_starts_with( $query, "INSERT INTO `$jobs_table`" ) ? 'SELECT 1 WHERE 0' : $query;
+		};
+		add_filter( 'query', $refuse_insert );
+		try {
+			self::assertSame( 503, self::deliver( $body, self::SECRET, $now )->get_status() );
+		} finally {
+			remove_filter( 'query', $refuse_insert );
+		}
+		self::assertSame( 0, $this->hint_jobs( $campaign ) );
+		self::assertSame( 200, self::deliver( $body, self::SECRET, $now )->get_status() );
+		self::assertSame( 1, $this->hint_jobs( $campaign ), 'A signed retry must enqueue after the failed write.' );
+	}
+
 	public function test_a_webhook_during_an_outage_retries_the_read_and_preserves_polling(): void {
 		$campaign = $this->scheduled_campaign();
 		self::store_secret( self::SECRET );

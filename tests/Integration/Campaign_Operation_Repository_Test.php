@@ -86,6 +86,44 @@ final class Campaign_Operation_Repository_Test extends Test_Case {
 		self::assertSame( 'request-correlation', $repository->get( 'attempt-one' )?->remote_correlation() );
 	}
 
+	/** A late worker cannot overwrite an attempt another request already settled. */
+	public function test_a_settled_attempt_cannot_be_overwritten_by_a_late_worker(): void {
+		$repository = new Delivery_Attempt_Repository();
+		self::assertTrue( $repository->add( $this->attempt( 'settled-attempt', 'pending', 'unknown', null ) ) );
+		$succeeded = $this->attempt( 'settled-attempt', 'succeeded', 'not_retryable', 'remote-id' );
+		self::assertTrue( $repository->update_result( $succeeded ) );
+		$stale = $this->attempt( 'settled-attempt', 'failed', 'retryable', null );
+		self::assertFalse( $repository->update_result( $stale ) );
+		self::assertSame( $succeeded->to_array(), $repository->get( 'settled-attempt' )?->to_array() );
+		self::assertTrue( $repository->update_result( $succeeded ), 'An identical settlement is an idempotent no-op.' );
+	}
+
+	/** A concurrent settlement between the read and the write wins the comparison. */
+	public function test_concurrent_attempt_settlement_is_guarded_at_the_write(): void {
+		$repository = new Delivery_Attempt_Repository();
+		$pending    = $this->attempt( 'racing-attempt', 'pending', 'unknown', null );
+		$succeeded  = $this->attempt( 'racing-attempt', 'succeeded', 'not_retryable', 'remote-id' );
+		$failed     = $this->attempt( 'racing-attempt', 'failed', 'retryable', null );
+		self::assertTrue( $repository->add( $pending ) );
+		$table = Schema_Manager::table( 'delivery_attempts' );
+		$won   = false;
+		$race  = static function ( string $query ) use ( $repository, $succeeded, $table, &$won ): string {
+			if ( ! $won && str_starts_with( $query, "UPDATE `$table`" ) ) {
+				$won = true;
+				self::assertTrue( $repository->update_result( $succeeded ) );
+			}
+			return $query;
+		};
+		add_filter( 'query', $race );
+		try {
+			self::assertFalse( $repository->update_result( $failed ) );
+		} finally {
+			remove_filter( 'query', $race );
+		}
+		self::assertTrue( $won );
+		self::assertSame( $succeeded->to_array(), $repository->get( 'racing-attempt' )?->to_array() );
+	}
+
 	/** Delivery result updates keep immutable identity fields and reads are bounded. */
 	public function test_delivery_attempt_identity_and_bounded_listing(): void {
 		$repository = new Delivery_Attempt_Repository();
@@ -107,6 +145,7 @@ final class Campaign_Operation_Repository_Test extends Test_Case {
 		$wpdb->update( Schema_Manager::table( 'delivery_attempts' ), array( 'data_version' => 99 ), array( 'id' => 'attempt-future' ) );
 
 		self::assertNull( $repository->get( 'attempt-future' ) );
+		self::assertNull( $repository->matching_attempts( 'campaign-one', array( 'send' ), array( 'pending' ) ), 'Unreadable safety evidence must fail closed.' );
 		self::assertSame( '99', (string) $wpdb->get_var( 'SELECT data_version FROM ' . Schema_Manager::table( 'delivery_attempts' ) . " WHERE id = 'attempt-future'" ) ); // phpcs:ignore WordPress.DB.PreparedSQL.NotPrepared -- Allowlisted table and fixed fixture.
 	}
 

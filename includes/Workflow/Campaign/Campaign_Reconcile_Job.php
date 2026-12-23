@@ -154,6 +154,9 @@ final class Campaign_Reconcile_Job implements Job_Handler {
 		if ( null !== $error && ( Campaign_Workflow_Error::LOCKED === $code || Campaign_Workflow_Error::CONFLICT === $code ) ) {
 			return Job_Outcome::again( $error->retry_after() ?? self::BUSY_WAIT );
 		}
+		if ( Campaign_Workflow_Error::PERSISTENCE_FAILED === $code ) {
+			return Job_Outcome::retry( $code );
+		}
 		$provider = $result->provider_error();
 		if ( Campaign_Workflow_Error::PROVIDER_FAILED === $code && null !== $provider && self::retryable_read( $provider ) ) {
 			return Job_Outcome::retry( $provider->code(), $provider->retry_after() );
@@ -188,6 +191,9 @@ final class Campaign_Reconcile_Job implements Job_Handler {
 
 			// Only an operator can resolve this; stop watching until the campaign changes.
 			return Job_Outcome::failed( $reason );
+		}
+		if ( Campaign_Workflow_Error::PERSISTENCE_FAILED === $code ) {
+			return Job_Outcome::retry( $code );
 		}
 		if ( Campaign_Workflow_Error::PROVIDER_FAILED === $code ) {
 			$provider = $result->provider_error();
