@@ -139,7 +139,7 @@ jobs:
           CB_TESTS_DB_USER: campaignbridge
           CB_TESTS_DB_PASSWORD: campaignbridge
           WP_PHPUNIT__TESTS_CONFIG: ${{ github.workspace }}/tests/wp-tests-config.php
-        run: vendor/bin/phpunit --testsuite=${{ matrix.suite }}
+        run: vendor/bin/phpunit --testsuite=${{ matrix.suite }} --exclude-group built-assets --fail-on-skipped
 
       - name: Upload PHPUnit report
         if: always()
@@ -152,6 +152,7 @@ jobs:
 
   minimum-supported-wordpress:
     name: Minimum WordPress (7.1 / PHP 8.4)
+    needs: build
     runs-on: ubuntu-24.04
     timeout-minutes: 20
 
@@ -176,6 +177,12 @@ jobs:
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
+
+      - name: Download build for registration tests
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: build-artifacts
+          path: dist
 
       - name: Set up PHP
         uses: shivammathur/setup-php@eb7c497e18156a6bbabfef1d3a82760b9eda3962 # 2.40.0
@@ -211,7 +218,7 @@ jobs:
           WP_TESTS_DIR: ${{ runner.temp }}/wp-phpunit-7.1
         # This job proves the minimum platform; coverage reports come from the
         # suite jobs and exhaust PHP's memory limit on the full run.
-        run: vendor/bin/phpunit --no-coverage
+        run: vendor/bin/phpunit --no-coverage --fail-on-skipped
 
   build:
     name: Build assets
@@ -369,6 +376,15 @@ jobs:
         # The full sharded suite includes the browser accessibility specs.
         # Each shard keeps a single worker on its own disposable WordPress site.
         run: pnpm test:e2e:ci --shard="$SHARD_INDEX/$SHARD_TOTAL" --workers=1
+
+      - name: Verify actual uninstall on the disposable site
+        if: matrix.shard == 1
+        run: |
+          wp_cli="${RUNNER_TEMP}/campaignbridge-tools/wp"
+          wp_dir="${RUNNER_TEMP}/wordpress"
+          php "${wp_cli}" --path="${wp_dir}" eval-file tests/Fixtures/uninstall-probe.php seed
+          php "${wp_cli}" --path="${wp_dir}" plugin uninstall campaignbridge --deactivate --skip-delete
+          php "${wp_cli}" --path="${wp_dir}" eval-file tests/Fixtures/uninstall-probe.php verify --skip-plugins --skip-themes
 
       - name: Upload browser diagnostics
         if: always()

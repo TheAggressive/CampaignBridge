@@ -231,25 +231,6 @@ abstract class Abstract_Provider implements Provider_Interface {
 	}
 
 	/**
-	 * Log provider activity for debugging.
-	 *
-	 * Only logs when WP_DEBUG is enabled.
-	 *
-	 * @param string               $message Log message.
-	 * @param array<string, mixed> $context Additional context data.
-	 * @return void
-	 */
-	protected function log( string $message, array $context = array() ): void {
-		if ( defined( 'WP_DEBUG' ) && WP_DEBUG ) {
-			$log_message = sprintf( '[%s] %s', $this->slug, $message );
-			if ( ! empty( $context ) ) {
-				$log_message .= ' Context: ' . wp_json_encode( $context );
-			}
-			\CampaignBridge\Core\Error_Handler::info( $log_message );
-		}
-	}
-
-	/**
 	 * Create a standardized error response.
 	 *
 	 * @param string $code    Error code.
@@ -338,7 +319,7 @@ abstract class Abstract_Provider implements Provider_Interface {
 
 			default:
 				// For unknown types, return as-is but log a warning.
-				$this->log( "Unknown field type '{$type}' for field", array( 'field' => array_keys( $field_schema ) ) );
+				\CampaignBridge\Core\Error_Handler::warning( 'Unknown provider schema field type' );
 				return $value;
 		}
 	}

@@ -219,7 +219,7 @@ class REST_API_Test extends Test_Case {
 		$this->assertContains( 'post', $post_type_ids, 'Should include post type by default' );
 
 		// Should exclude page and attachment (as per endpoint logic).
-		$this->assertNotContains( 'page', $post_type_ids, 'Should exclude page type by default' );
+		$this->assertContains( 'page', $post_type_ids, 'Should include page type by default' );
 		$this->assertNotContains( 'attachment', $post_type_ids, 'Should exclude attachment type by default' );
 	}
 
@@ -349,6 +349,34 @@ class REST_API_Test extends Test_Case {
 		$data = $response->get_data();
 		$this->assertArrayHasKey( 'code', $data );
 		$this->assertEquals( 'post_type_not_allowed', $data['code'], 'Should indicate post type not allowed' );
+	}
+
+	/** A template author sees exactly the enabled source types and eligible posts. */
+	public function test_picker_and_capture_enforce_saved_source_policy(): void {
+		$user = new \WP_User( $this->create_test_user( array( 'role' => 'editor' ) ) );
+		$user->add_cap( \CampaignBridge\Core\Capabilities::EDIT_TEMPLATES );
+		wp_set_current_user( $user->ID );
+		update_option( 'campaignbridge_included_post_types', array( 'post' ) );
+		$protected = $this->create_test_post( array( 'post_status' => 'publish', 'post_password' => 'hidden' ) );
+		$page = $this->create_test_post( array( 'post_type' => 'page', 'post_status' => 'publish' ) );
+		$post = $this->create_test_post( array( 'post_status' => 'publish' ) );
+		$response = rest_do_request( new \WP_REST_Request( 'GET', '/campaignbridge/v1/post-types' ) );
+		$this->assertSame( 200, $response->get_status() );
+		$this->assertSame( array( 'post' ), array_column( $response->get_data()['items'], 'id' ) );
+		$response = rest_do_request( new \WP_REST_Request( 'GET', '/campaignbridge/v1/posts' ) );
+		$this->assertSame( 200, $response->get_status() );
+		$this->assertContains( $post, array_column( $response->get_data()['items'], 'id' ) );
+		$this->assertNotContains( $protected, array_column( $response->get_data()['items'], 'id' ) );
+		$repository = new \CampaignBridge\Repository\Post_Snapshot_Repository();
+		$this->assertSame( array(), $repository->posts( array( array( 'id' => $page, 'type' => 'page' ) ) ) );
+		$manager = new \WP_User( $this->create_test_user( array( 'role' => 'subscriber' ) ) );
+		$manager->add_cap( \CampaignBridge\Core\Capabilities::MANAGE );
+		wp_set_current_user( $manager->ID );
+		$this->assertSame( 200, rest_do_request( new \WP_REST_Request( 'GET', '/campaignbridge/v1/post-types' ) )->get_status() );
+		update_option( 'campaignbridge_included_post_types', array() );
+		$response = rest_do_request( new \WP_REST_Request( 'GET', '/campaignbridge/v1/post-types' ) );
+		$this->assertSame( array(), $response->get_data()['items'] );
+		$this->assertSame( array(), $repository->posts( array( array( 'id' => $post, 'type' => 'post' ) ) ) );
 	}
 
 	/**

@@ -19,6 +19,8 @@ use WP_UnitTestCase;
 
 /**
  * Test block registration functionality.
+ *
+ * @group built-assets
  */
 class Block_Registration_Test extends WP_UnitTestCase {
 	/**

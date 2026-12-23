@@ -324,9 +324,17 @@ class _Storage_Enforcement_Test extends \PHPUnit\Framework\TestCase {
 		$violations = array();
 
 		$project_root = dirname( __DIR__, 2 );
-		$iterator     = new \RecursiveIteratorIterator(
-			new \RecursiveDirectoryIterator( $project_root, \RecursiveDirectoryIterator::SKIP_DOTS )
+		$directories = new \RecursiveDirectoryIterator( $project_root, \RecursiveDirectoryIterator::SKIP_DOTS );
+		$filtered = new \RecursiveCallbackFilterIterator(
+			$directories,
+			function ( \SplFileInfo $file ): bool {
+				if ( $file->isDir() ) {
+					return ! str_starts_with( $file->getFilename(), '.' ) && ! $this->is_allowed_file( $file->getPathname() . '/' );
+				}
+				return $file->isFile() && 'php' === $file->getExtension() && ! $this->is_allowed_file( $file->getPathname() );
+			}
 		);
+		$iterator = new \RecursiveIteratorIterator( $filtered );
 
 		foreach ( $iterator as $file ) {
 			if ( ! $file->isFile() || $file->getExtension() !== 'php' ) {
@@ -357,7 +365,7 @@ class _Storage_Enforcement_Test extends \PHPUnit\Framework\TestCase {
 
 		// Check exact file matches
 		foreach ( self::ALLOWED_FILES as $allowed ) {
-			if ( str_contains( $relative_path, $allowed ) ) {
+			if ( $relative_path === $allowed ) {
 				return true;
 			}
 		}

@@ -4,6 +4,7 @@ import MiniCssExtractPlugin from 'mini-css-extract-plugin';
 import path from 'path';
 import { merge } from 'webpack-merge';
 import RemoveEmptyScriptsPlugin from 'webpack-remove-empty-scripts';
+import { AuditBundlePlugin } from './bin/ci/audit-bundle-plugin.mjs';
 
 function toPosix(p) {
   return p.split('\\').join('/');
@@ -73,6 +74,7 @@ export default (env = {}, argv = {}) => {
     },
     // Override CSS output filename to preserve directory structure
     plugins: [
+      new AuditBundlePlugin(),
       new MiniCssExtractPlugin({
         filename: '[name].css', // This will output styles/styles.css
         chunkFilename: '[name].css',

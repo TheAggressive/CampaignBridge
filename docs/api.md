@@ -4,6 +4,22 @@ The API namespace is `campaignbridge/v1`. Routes are registered in `includes/RES
 
 Email templates use the core `/wp/v2/cb_templates` routes and their `/revisions` and `/autosaves` sub-routes for create, save, publish, autosave, revision listing, revision fetching, and duplication; CampaignBridge adds no parallel template persistence endpoints. Revision restore fetches one core revision and applies its editable fields as unsaved core-data edits; the operator must explicitly save to change the canonical template. The `cb_templates` post type maps its post capabilities, including create and publish, to `campaignbridge_edit_templates`, and every registered template meta key's REST `auth_callback` requires the same capability; generic `edit_posts` does not grant template access. The editor pages revision history through the core revisions collection using `X-WP-Total` and `X-WP-TotalPages`, excluding the template's autosave IDs in the request. Duplication creates a new draft through the core create route with the saved title, content, and only the meta keys returned by `Post_Type_Email_Template::get_duplicable_meta_keys()`. If a core create fails after inserting the template, the inserted template is deleted, so a failed create leaves nothing behind.
 
+Published template content is private. Anonymous visitors and users without
+plugin capabilities are denied access to the native template REST routes.
+Template editors retain full access, and authorized campaign operators can
+retrieve published template IDs and titles through the collection endpoint.
+The post type is excluded from public frontend queries.
+
+General settings save sender defaults for newly created templates. The defaults
+are copied once on creation, including native editor auto-drafts. Existing
+templates and reviewed snapshots retain their stored sender values. Email
+Compliance Footer and content blocks contain the actual email composition
+settings. Historical template metadata for audience tags, browser-view URLs,
+UTM tracking and automatic footer patterns is preserved for compatibility.
+Those legacy fields have no compiler or provider behavior and the editor no
+longer offers them as settings.
+
+
 `GET` and `PUT /campaignbridge/v1/brand-kit` read and update the stored email Brand Kit. `PUT` accepts one colour slot (`id` and a portable six-digit hex `color`). `GET` and `PUT /campaignbridge/v1/brand-kit/fonts` search the validated Google Fonts catalog and update the Brand Kit's `heading`, `body`, and `button` font roles; the Brand Kit may retain up to 12 validated custom families. These routes require the management capability.
 
 `GET` and `POST /campaignbridge/v1/design-fonts` search the same validated catalog and resolve one family for use in a template's revisioned Design Fonts registry without mutating the Brand Kit. Templates may retain up to 24 design-only families plus optional `heading`, `body`, and `button` overrides. These routes require the template-editing capability. Arbitrary font providers, raw stylesheet URLs, and uploads are not accepted.
@@ -742,8 +758,8 @@ Managers (`campaignbridge_manage`) set governance policies on the
 **Settings → Policies** tab. Separation of duties and test-domain
 restrictions are off by default. Audience permission requires explicit
 configuration before provider approval and new delivery. People who only
-approve, test, or send cannot change the policies. "Reset all settings"
-leaves the delivery policy options unchanged.
+approve, test, or send cannot change the policies. The General screen
+provides a sender-default reset. Provider disconnection has its own lifecycle.
 
 | Policy | Effect |
 | --- | --- |

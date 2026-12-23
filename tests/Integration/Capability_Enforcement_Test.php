@@ -382,6 +382,58 @@ class Capability_Enforcement_Test extends Test_Case {
 		return (int) $response->get_data()['id'];
 	}
 
+	/** Published email templates must remain private through the native REST API. */
+	public function test_published_templates_require_internal_permissions(): void {
+		\CampaignBridge\Post_Types\Post_Type_Email_Template::register_meta_fields();
+		$template_id = $this->create_template_as_admin();
+		update_post_meta( $template_id, 'campaignbridge_address_html', 'Private compliance address' );
+		$this->assertFalse( is_post_type_viewable( 'cb_templates' ) );
+		foreach ( array( 0, $this->create_test_user( array( 'role' => 'subscriber' ) ) ) as $user_id ) {
+			wp_set_current_user( $user_id );
+			foreach ( array( '/wp/v2/cb_templates', '/wp/v2/cb_templates/' . $template_id, '/wp/v2/cb_templates/' . $template_id . '/revisions' ) as $route ) {
+				$response = rest_do_request( new \WP_REST_Request( 'GET', $route ) );
+				$this->assertSame( $user_id ? 403 : 401, $response->get_status(), $route );
+			}
+		}
+		wp_set_current_user( 0 );
+		foreach ( array( '?p=' . $template_id, '?post_type=cb_templates&p=' . $template_id ) as $query ) {
+			$this->go_to( home_url( '/' . $query ) );
+			$this->assertNotSame( $template_id, get_queried_object_id(), $query );
+		}
+		$operator = new \WP_User( $this->create_test_user( array( 'role' => 'subscriber' ) ) );
+		$operator->add_cap( Capabilities::CREATE_CAMPAIGNS );
+		wp_set_current_user( $operator->ID );
+		$request = new \WP_REST_Request( 'GET', '/wp/v2/cb_templates' );
+		$request->set_param( '_fields', 'id,title,content,meta' );
+		$response = rest_do_request( $request );
+		$this->assertSame( 200, $response->get_status() );
+		$this->assertSame( array( 'id', 'title' ), array_keys( $response->get_data()[0] ) );
+		$request = new \WP_REST_Request( 'GET', '/wp/v2/cb_templates' );
+		$request->set_param( 'search', 'Boundary test content' );
+		$this->assertSame( array(), rest_do_request( $request )->get_data(), 'Title-only lookup must not search the email body.' );
+		$this->assertSame( 403, rest_do_request( new \WP_REST_Request( 'GET', '/wp/v2/cb_templates/' . $template_id ) )->get_status() );
+		$operator->add_cap( Capabilities::EDIT_TEMPLATES );
+		wp_set_current_user( 0 );
+		wp_set_current_user( $operator->ID );
+		$request = new \WP_REST_Request( 'GET', '/wp/v2/cb_templates/' . $template_id );
+		$request->set_param( 'context', 'edit' );
+		$response = rest_do_request( $request );
+		$this->assertSame( 200, $response->get_status() );
+		$this->assertSame( 'Private compliance address', $response->get_data()['meta']['campaignbridge_address_html'] );
+	}
+
+	/** Sender defaults are copied once and survive later settings changes. */
+	public function test_new_template_captures_configured_sender_defaults(): void {
+		update_option( 'campaignbridge_from_name', 'Audit Sender' );
+		update_option( 'campaignbridge_from_email', 'audit@example.com' );
+		$template_id = $this->create_template_as_admin();
+		$this->assertSame( 'Audit Sender', get_post_meta( $template_id, 'campaignbridge_sender_name', true ) );
+		$this->assertSame( 'audit@example.com', get_post_meta( $template_id, 'campaignbridge_sender_email', true ) );
+		update_option( 'campaignbridge_from_name', 'Different Sender' );
+		wp_update_post( array( 'ID' => $template_id, 'post_title' => 'Changed title' ) );
+		$this->assertSame( 'Audit Sender', get_post_meta( $template_id, 'campaignbridge_sender_name', true ) );
+	}
+
 	/**
 	 * Test that a user with edit_posts but without campaignbridge_edit_templates
 	 * cannot create a cb_template via REST.

@@ -46,12 +46,14 @@ class Error_Handler_Test extends WP_UnitTestCase {
 	 * @var int
 	 */
 	private int $test_admin_user_id;
+	private string $log_file;
 
 	/**
 	 * Set up test environment
 	 */
 	public function setUp(): void {
 		parent::setUp();
+		$this->log_file = wp_tempnam( 'campaignbridge-diagnostic-test' );
 
 		// Set up admin user for testing (Error_Handler requires admin for full logging)
 		$this->test_admin_user_id = $this->factory->user->create( array( 'role' => 'administrator' ) );
@@ -68,6 +70,7 @@ class Error_Handler_Test extends WP_UnitTestCase {
 		$instance_property->setValue( null, $this->error_handler );
 
 		$this->reflection = new \ReflectionClass( $this->error_handler );
+		$this->reflection->getProperty( 'log_file' )->setValue( $this->error_handler, $this->log_file );
 
 		// Override the log level to allow all logging for testing
 		$this->set_log_level( 0 ); // DEBUG level
@@ -87,40 +90,24 @@ class Error_Handler_Test extends WP_UnitTestCase {
 		$this->assertInstanceOf( Error_Handler::class, $instance1 );
 	}
 
-	/**
-	 * Test exception handling
-	 */
-	public function _test_handle_exception(): void {
-		$log_file     = get_temp_dir() . 'campaignbridge.log';
-		$initial_size = $this->get_log_file_size( $log_file );
-
-		// Create a test exception
-		$test_exception = new \Exception( 'Test exception message' );
-
-		// Mock wp_die to prevent actual script termination
-		$wp_die_called  = false;
-		$wp_die_message = '';
-
-		// Temporarily override wp_die
-		if ( ! function_exists( 'wp_die' ) ) {
-			function wp_die( $message ) {
-				global $wp_die_called, $wp_die_message;
-				$wp_die_called  = true;
-				$wp_die_message = $message;
-				return; // Don't actually die
-			}
+	/** Arbitrary strings, including nested values, cannot appear in the real log. */
+	public function test_handle_exception_and_sensitive_context(): void {
+		$secret = 'test-sensitive-value';
+		$original_server = $_SERVER;
+		try {
+			$_SERVER['REQUEST_URI'] = '/wp-admin/?_wpnonce=' . $secret;
+			$this->error_handler->handle_exception( new \RuntimeException( $secret ) );
+			Error_Handler::error( 'HTTP request failed after retries', array( 'api_key' => $secret, 'recipient' => 'private@example.com', 'error' => $secret, 'nested' => array( 'token' => $secret ), 'attempts' => 3 ) );
+			Error_Handler::error( $secret );
+			$contents = file_get_contents( $this->log_file );
+			$this->assertStringContainsString( 'Exception occurred', $contents );
+			$this->assertStringContainsString( '"attempts":3', $contents );
+			$this->assertStringNotContainsString( $secret, $contents );
+			$this->assertStringNotContainsString( 'private@example.com', $contents );
+			$this->assertStringNotContainsString( '_wpnonce', $contents );
+		} finally {
+			$_SERVER = $original_server;
 		}
-
-		// Temporarily set WP_DEBUG to false to trigger wp_die path
-		$original_wp_debug = WP_DEBUG;
-		if ( defined( 'WP_DEBUG' ) ) {
-			// Can't redefine constants, so we'll just test the logging part
-			$this->error_handler->handle_exception( $test_exception, 'test_context' );
-		}
-
-		// Verify exception was logged
-		$this->assertFileExists( $log_file );
-		$this->assertGreaterThan( $initial_size, $this->get_log_file_size( $log_file ) );
 	}
 
 	/**
@@ -159,7 +146,7 @@ class Error_Handler_Test extends WP_UnitTestCase {
 		$this->set_log_level( 0 );
 
 		// Get initial log file size
-		$log_file     = get_temp_dir() . 'campaignbridge.log';
+		$log_file     = $this->log_file;
 		$initial_size = $this->get_log_file_size( $log_file );
 
 		Error_Handler::debug( 'Test debug message', array( 'key' => 'value' ) );
@@ -173,7 +160,7 @@ class Error_Handler_Test extends WP_UnitTestCase {
 	 * Test info logging method
 	 */
 	public function test_info_logging(): void {
-		$log_file     = get_temp_dir() . 'campaignbridge.log';
+		$log_file     = $this->log_file;
 		$initial_size = $this->get_log_file_size( $log_file );
 
 		Error_Handler::info( 'Test info message', array( 'key' => 'value' ) );
@@ -186,7 +173,7 @@ class Error_Handler_Test extends WP_UnitTestCase {
 	 * Test warning logging method
 	 */
 	public function test_warning_logging(): void {
-		$log_file     = get_temp_dir() . 'campaignbridge.log';
+		$log_file     = $this->log_file;
 		$initial_size = $this->get_log_file_size( $log_file );
 
 		Error_Handler::warning( 'Test warning message', array( 'key' => 'value' ) );
@@ -199,7 +186,7 @@ class Error_Handler_Test extends WP_UnitTestCase {
 	 * Test error logging method
 	 */
 	public function test_error_logging(): void {
-		$log_file     = get_temp_dir() . 'campaignbridge.log';
+		$log_file     = $this->log_file;
 		$initial_size = $this->get_log_file_size( $log_file );
 
 		Error_Handler::error( 'Test error message', array( 'key' => 'value' ) );
@@ -212,7 +199,7 @@ class Error_Handler_Test extends WP_UnitTestCase {
 	 * Test log level filtering - debug messages filtered out at INFO level
 	 */
 	public function test_log_level_filtering(): void {
-		$log_file     = get_temp_dir() . 'campaignbridge.log';
+		$log_file     = $this->log_file;
 		$initial_size = $this->get_log_file_size( $log_file );
 
 		$this->set_log_level( 1 ); // INFO level
@@ -283,61 +270,10 @@ class Error_Handler_Test extends WP_UnitTestCase {
 	}
 
 	/**
-	 * Test WordPress error handler registration
-	 */
-	public function test_register_error_handler(): void {
-		$this->error_handler->register_error_handler();
-
-		$this->assertEquals( 10, has_filter( 'wp_php_error', array( $this->error_handler, 'handle_wp_php_error' ) ) );
-		$this->assertEquals( 10, has_filter( 'wp_die_handler', array( $this->error_handler, 'handle_wp_die' ) ) );
-	}
-
-	/**
-	 * Test WordPress PHP error handling
-	 */
-	public function test_handle_wp_php_error(): void {
-		$log_file     = get_temp_dir() . 'campaignbridge.log';
-		$initial_size = $this->get_log_file_size( $log_file );
-
-		$error = array(
-			'message' => 'Test PHP error',
-			'file'    => '/path/to/file.php',
-			'line'    => 123,
-		);
-
-		$this->error_handler->handle_wp_php_error( $error, 'Test error message' );
-
-		$this->assertFileExists( $log_file );
-		$this->assertGreaterThan( $initial_size, $this->get_log_file_size( $log_file ) );
-	}
-
-	/**
-	 * Test WordPress die handling
-	 */
-	public function test_handle_wp_die(): void {
-		$log_file     = get_temp_dir() . 'campaignbridge.log';
-		$initial_size = $this->get_log_file_size( $log_file );
-
-		$this->error_handler->handle_wp_die( 'Test die message' );
-
-		$this->assertFileExists( $log_file );
-		$this->assertGreaterThan( $initial_size, $this->get_log_file_size( $log_file ) );
-	}
-
-	/**
-	 * Test log file path
-	 */
-	public function test_log_file_path(): void {
-		$log_file_property = $this->reflection->getProperty( 'log_file' );
-		$log_file          = $log_file_property->getValue( $this->error_handler );
-
-		$this->assertEquals( get_temp_dir() . 'campaignbridge.log', $log_file );
-	}
-
-	/**
 	 * Clean up after each test
 	 */
 	public function tearDown(): void {
+		wp_delete_file( $this->log_file );
 		parent::tearDown();
 
 		// Restore original log level

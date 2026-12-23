@@ -76,18 +76,16 @@ class Settings_Persistence_Test extends Test_Case {
 			'general_settings'         => array(
 				'from_name'  => $this->test_settings_data['campaignbridge_from_name'],
 				'from_email' => $this->test_settings_data['campaignbridge_from_email'],
-				'reply_to'   => $this->test_settings_data['campaignbridge_reply_to'],
 			),
 			'general_settings_wpnonce' => wp_create_nonce( 'campaignbridge_form_general_settings' ),
 		);
 
 		// Simulate the settings screen form submission
-		$this->simulate_general_settings_submission();
+		$this->submit_general_settings();
 
 		// Verify settings were saved to options
 		$this->assertEquals( $this->test_settings_data['campaignbridge_from_name'], get_option( 'campaignbridge_from_name' ) );
 		$this->assertEquals( $this->test_settings_data['campaignbridge_from_email'], get_option( 'campaignbridge_from_email' ) );
-		$this->assertEquals( $this->test_settings_data['campaignbridge_reply_to'], get_option( 'campaignbridge_reply_to' ) );
 
 		// Simulate fresh page load (new request)
 		$this->reset_request_state();
@@ -95,7 +93,6 @@ class Settings_Persistence_Test extends Test_Case {
 		// Verify settings are still available
 		$this->assertEquals( $this->test_settings_data['campaignbridge_from_name'], get_option( 'campaignbridge_from_name' ) );
 		$this->assertEquals( $this->test_settings_data['campaignbridge_from_email'], get_option( 'campaignbridge_from_email' ) );
-		$this->assertEquals( $this->test_settings_data['campaignbridge_reply_to'], get_option( 'campaignbridge_reply_to' ) );
 
 		// Test that Settings_Controller loads the settings correctly
 		$controller = new Settings_Controller();
@@ -103,7 +100,6 @@ class Settings_Persistence_Test extends Test_Case {
 
 		$this->assertEquals( $this->test_settings_data['campaignbridge_from_name'], $data['from_name'] );
 		$this->assertEquals( $this->test_settings_data['campaignbridge_from_email'], $data['from_email'] );
-		$this->assertEquals( $this->test_settings_data['campaignbridge_reply_to'], $data['reply_to'] );
 	}
 
 	/**
@@ -152,7 +148,6 @@ class Settings_Persistence_Test extends Test_Case {
 		$malicious_data = array(
 			'from_name'  => '<script>alert("xss")</script>Test Sender',
 			'from_email' => 'test@example.com',
-			'reply_to'   => 'noreply@example.com',
 		);
 
 		$_SERVER['REQUEST_METHOD'] = 'POST';
@@ -161,7 +156,7 @@ class Settings_Persistence_Test extends Test_Case {
 			'general_settings_wpnonce' => wp_create_nonce( 'campaignbridge_form_general_settings' ),
 		);
 
-		$this->simulate_general_settings_submission();
+		$this->submit_general_settings();
 
 		// Verify XSS was sanitized - script tags should be removed
 		$saved_name = get_option( 'campaignbridge_from_name' );
@@ -339,16 +334,11 @@ class Settings_Persistence_Test extends Test_Case {
 		$this->assertEquals( $this->test_settings_data['campaignbridge_from_email'], get_option( 'campaignbridge_from_email' ) );
 		$this->assertTrue( get_option( 'campaignbridge_debug_mode' ) );
 
-		// Simulate reset by directly calling delete_option for the test options
-		// (In real usage, this would be handled by the controller's reset method)
-		delete_option( 'campaignbridge_from_name' );
-		delete_option( 'campaignbridge_from_email' );
-		delete_option( 'campaignbridge_debug_mode' );
-
-		// Verify settings were reset (should be empty or defaults)
-		$this->assertEmpty( get_option( 'campaignbridge_from_name' ) );
-		$this->assertEmpty( get_option( 'campaignbridge_from_email' ) );
-		$this->assertEmpty( get_option( 'campaignbridge_debug_mode' ) );
+		$this->assertTrue( Settings_Controller::reset_sender_defaults() );
+		$this->assertFalse( get_option( 'campaignbridge_from_name' ) );
+		$this->assertFalse( get_option( 'campaignbridge_from_email' ) );
+		$this->assertTrue( get_option( 'campaignbridge_debug_mode' ) );
+		$this->assertTrue( Settings_Controller::reset_sender_defaults(), 'Reset is idempotent.' );
 
 		// Test that controller reflects reset settings
 		$controller = new Settings_Controller();
@@ -358,25 +348,18 @@ class Settings_Persistence_Test extends Test_Case {
 		$this->assertNotEquals( $this->test_settings_data['campaignbridge_from_email'], $data['from_email'] );
 	}
 
-	/**
-	 * Helper method to simulate general settings form submission.
-	 */
-	private function simulate_general_settings_submission(): void {
-		// Simulate the actual form processing from general.php with sanitization
-		if ( isset( $_POST['general_settings'] ) ) {
-			$data = $_POST['general_settings'];
-
-			// Apply sanitization like the real form does
-			$sanitized_data = array(
-				'from_name'  => sanitize_text_field( $data['from_name'] ?? '' ),
-				'from_email' => sanitize_email( $data['from_email'] ?? '' ),
-				'reply_to'   => sanitize_email( $data['reply_to'] ?? '' ),
-			);
-
-			// Simulate the save_to_options logic with 'campaignbridge_' prefix
-			foreach ( $sanitized_data as $key => $value ) {
-				update_option( 'campaignbridge_' . $key, $value );
-			}
+	/** Render the actual General settings form to process its submitted values. */
+	private function submit_general_settings(): void {
+		global $screen;
+		$previous_screen = $screen;
+		$screen = null;
+		set_current_screen( 'admin' );
+		ob_start();
+		try {
+			include dirname( __DIR__, 2 ) . '/includes/Admin/Screens/settings/general.php';
+		} finally {
+			ob_end_clean();
+			$screen = $previous_screen;
 		}
 	}
 
@@ -563,7 +546,7 @@ class Settings_Persistence_Test extends Test_Case {
 	/**
 	 * Test that reset-all cannot delete the provider connection without MANAGE_CONNECTIONS.
 	 */
-	public function test_reset_cannot_delete_connection_without_manage_connections(): void {
+	public function test_sender_reset_preserves_provider_connection_for_every_role(): void {
 		$admin_id = $this->create_test_user( array( 'role' => 'administrator' ) );
 		wp_set_current_user( $admin_id );
 		$repository = new \CampaignBridge\Repository\Provider_Connection_Repository();
@@ -581,7 +564,13 @@ class Settings_Persistence_Test extends Test_Case {
 		wp_set_current_user( $editor_id );
 
 		$this->assertFalse( current_user_can( \CampaignBridge\Core\Capabilities::MANAGE_CONNECTIONS ) );
+		$this->assertTrue( Settings_Controller::reset_sender_defaults() );
 		$this->assertNotFalse( get_option( 'campaignbridge_provider_connection_mailchimp' ) );
+		wp_set_current_user( $admin_id );
+		$this->assertTrue( Settings_Controller::reset_sender_defaults() );
+		$this->assertNotFalse( get_option( 'campaignbridge_provider_connection_mailchimp' ) );
+		wp_set_current_user( $this->create_test_user( array( 'role' => 'subscriber' ) ) );
+		$this->assertFalse( Settings_Controller::reset_sender_defaults() );
 	}
 
 	/**
@@ -615,9 +604,9 @@ class Settings_Persistence_Test extends Test_Case {
 	}
 
 	/**
-	 * Test that the uninstall cleanup uses the correct option key.
+	 * Test that the provider connection uses the registered storage key.
 	 */
-	public function test_uninstall_cleanup_uses_correct_option_key(): void {
+	public function test_provider_connection_uses_registered_storage_key(): void {
 		$user_id = $this->create_test_user( array( 'role' => 'administrator' ) );
 		wp_set_current_user( $user_id );
 		$repository = new \CampaignBridge\Repository\Provider_Connection_Repository();
@@ -649,50 +638,6 @@ class Settings_Persistence_Test extends Test_Case {
 
 		$this->assertTrue( $repository->delete( 'mailchimp' ) );
 		$this->assertFalse( get_option( 'campaignbridge_provider_connection_mailchimp' ) );
-	}
-
-	public function test_settings_import_values_are_sanitized_by_domain(): void {
-		$method = new \ReflectionMethod( Settings_Controller::class, 'sanitize_imported_settings' );
-
-		$validated = $method->invoke(
-			null,
-			array(
-				'from_name'      => '<b>Campaign Sender</b>',
-				'from_email'     => 'sender@example.com',
-				'debug_mode'     => true,
-				'cache_duration' => 7200,
-				'unknown'        => 'ignored',
-			)
-		);
-
-		$this->assertSame(
-			array(
-				'from_name'      => 'Campaign Sender',
-				'from_email'     => 'sender@example.com',
-				'debug_mode'     => true,
-				'cache_duration' => 7200,
-			),
-			$validated
-		);
-	}
-
-	public function test_settings_import_ignores_invalid_types_and_values(): void {
-		$method = new \ReflectionMethod( Settings_Controller::class, 'sanitize_imported_settings' );
-
-		$this->assertSame(
-			array(),
-			$method->invoke(
-				null,
-				array(
-					'from_name'      => array( 'not', 'a', 'string' ),
-					'from_email'     => 'not-an-email',
-					'debug_mode'     => 'true',
-					'cache_duration' => '3600',
-				)
-			)
-		);
-		$this->assertSame( array(), $method->invoke( null, array( 'cache_duration' => -1 ) ) );
-		$this->assertSame( array(), $method->invoke( null, 'not-an-object' ) );
 	}
 
 	/**

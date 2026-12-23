@@ -17,7 +17,7 @@ even if there is no WordPress user account.
 |---|---|---|
 | Onboarding preference and persistent admin notices | CampaignBridge user metadata | Export the stored preference and notice text with its type and expiry. Erase the two allowlisted metadata keys. |
 | Template authors, revision authors and explicit sender contacts | Email template posts and their revisions | Export the matching author relationship or stored sender contact, identifiers and dates. Shared content and revisions remain subject to site-owner review. |
-| Saved sender and reply-to defaults | Site options | Export the exact matching contact and associated sender name. Shared sender settings require manual review and replacement. |
+| Saved sender defaults and historical reply-to data | Site options | Export the exact matching contact and associated sender name. Shared sender settings require manual review and replacement. |
 | Campaign ownership and approval attribution | Campaign records | Export only the subject's relationship, campaign identifier, state and dates. Preserve these relationships for authorization, approval and delivery integrity. |
 | Frozen sender contact | Snapshot envelope | Export the matching sender contact, snapshot identifier and date. Preserve the reviewed envelope and content as one immutable review record. |
 | Operator activity | Audit events | Export action, record type, result and timestamp for events attributed to the subject. Retain audit evidence according to the site's retention policy. |

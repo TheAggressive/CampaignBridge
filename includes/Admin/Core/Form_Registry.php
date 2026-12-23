@@ -55,7 +55,7 @@ class Form_Registry {
 			$forms_data[ $form_id ] = $config->all();
 			\CampaignBridge\Core\Storage::update_option( self::OPTION_KEY, $forms_data );
 		} catch ( \Throwable $e ) {
-			Error_Handler::error( sprintf( 'Form_Registry: Failed to register form "%s": %s', $form_id, $e->getMessage() ) );
+			Error_Handler::error( 'Form registry registration failed' );
 			// Remove from in-memory cache if database update failed.
 			unset( self::$forms[ $form_id ] );
 			throw $e;
@@ -83,7 +83,7 @@ class Form_Registry {
 				return self::$forms[ $form_id ];
 			} catch ( \Throwable $e ) {
 				// Log error and return null for invalid config.
-				Error_Handler::error( sprintf( 'Form_Registry: Invalid config for form "%s": %s', $form_id, $e->getMessage() ) );
+				Error_Handler::error( 'Form registry invalid configuration' );
 				return null;
 			}
 		}

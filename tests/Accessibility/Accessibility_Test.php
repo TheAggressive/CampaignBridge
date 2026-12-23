@@ -293,23 +293,6 @@ class Accessibility_Test extends Test_Case {
 	}
 
 	/**
-	 * Test skip links and navigation landmarks (conceptual test)
-	 */
-	public function test_navigation_and_skip_links_concept(): void {
-		// This tests the concept that forms should support skip links
-		// In a real implementation, this would check for proper heading structure
-		$form_config = new Form_Config(
-			array(
-				'form_id'     => 'navigation_test',
-				'description' => 'Test form for navigation',
-			)
-		);
-
-		$this->assertEquals( 'Test form for navigation', $form_config->get( 'description' ) );
-		$this->assertEquals( 'navigation_test', $form_config->get( 'form_id' ) );
-	}
-
-	/**
 	 * Test accessibility compliance for form fields
 	 */
 	public function test_form_field_accessibility_compliance(): void {

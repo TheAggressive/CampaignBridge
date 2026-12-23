@@ -54,9 +54,9 @@ class Post_Type_Email_Template {
 	 * Every field declares `revisions` explicitly so no field becomes part of
 	 * WordPress revision history by default:
 	 *
-	 * - `true`: the field defines the reusable email itself (what it says, how
-	 *   it complies, how its links are decorated). WordPress copies it onto
-	 *   each revision and restores it with the revision's content.
+	 * - `true`: WordPress copies the field onto each revision and restores it
+	 *   with the revision's content. This includes historical metadata to
+	 *   preserve existing revisions.
 	 * - `false`: the field organizes or targets the template rather than
 	 *   defining the email. Restoring older content must not silently move a
 	 *   template between library categories or change its audience targeting.
@@ -99,6 +99,7 @@ class Post_Type_Email_Template {
 			'duplicate' => true,
 		),
 		'campaignbridge_view_online_url'     => array(
+			'legacy'    => true,
 			'type'      => 'string',
 			'sanitize'  => 'esc_url_raw',
 			'revisions' => true,
@@ -111,6 +112,7 @@ class Post_Type_Email_Template {
 			'duplicate' => true,
 		),
 		'campaignbridge_utm_template'        => array(
+			'legacy'    => true,
 			'type'      => 'string',
 			'sanitize'  => 'sanitize_text_field',
 			'revisions' => true,
@@ -118,12 +120,14 @@ class Post_Type_Email_Template {
 		),
 		// Audience targeting belongs to campaigns and providers, not the email.
 		'campaignbridge_audience_tags'       => array(
+			'legacy'    => true,
 			'type'      => 'string',
 			'sanitize'  => 'sanitize_text_field',
 			'revisions' => false,
 			'duplicate' => false,
 		),
 		'campaignbridge_footer_pattern'      => array(
+			'legacy'    => true,
 			'type'      => 'string',
 			'sanitize'  => 'sanitize_text_field',
 			'revisions' => true,
@@ -138,18 +142,21 @@ class Post_Type_Email_Template {
 
 		// Boolean fields.
 		'campaignbridge_view_online_enabled' => array(
+			'legacy'    => true,
 			'type'      => 'boolean',
 			'sanitize'  => 'wp_validate_boolean',
 			'revisions' => true,
 			'duplicate' => true,
 		),
 		'campaignbridge_utm_enabled'         => array(
+			'legacy'    => true,
 			'type'      => 'boolean',
 			'sanitize'  => 'wp_validate_boolean',
 			'revisions' => true,
 			'duplicate' => true,
 		),
 		'campaignbridge_footer_enabled'      => array(
+			'legacy'    => true,
 			'type'      => 'boolean',
 			'sanitize'  => 'wp_validate_boolean',
 			'revisions' => true,
@@ -158,6 +165,7 @@ class Post_Type_Email_Template {
 
 		// HTML field.
 		'campaignbridge_address_html'        => array(
+			'legacy'    => true,
 			'type'      => 'string',
 			'sanitize'  => 'wp_kses_post',
 			'revisions' => true,
@@ -189,6 +197,66 @@ class Post_Type_Email_Template {
 
 		\add_action( 'add_meta_boxes', array( __CLASS__, 'add_custom_fields_meta_box' ) );
 		\add_filter( 'post_updated_messages', array( __CLASS__, 'custom_post_messages' ) );
+		\add_filter( 'rest_request_before_callbacks', array( __CLASS__, 'restrict_rest_access' ), 10, 3 );
+		\add_filter( 'posts_results', array( __CLASS__, 'exclude_public_templates' ), 10, 2 );
+		\add_action( 'wp_after_insert_post', array( __CLASS__, 'seed_sender_defaults' ), 10, 3 );
+	}
+
+	/**
+	 * Keep templates out of public main queries, including direct post IDs.
+	 *
+	 * @param array<int, \WP_Post> $posts Matched posts.
+	 * @param \WP_Query            $query WordPress query.
+	 * @return array<int, \WP_Post>
+	 */
+	public static function exclude_public_templates( array $posts, \WP_Query $query ): array {
+		if ( is_admin() || ! $query->is_main_query() ) {
+			return $posts;
+		}
+		return array_values( array_filter( $posts, static fn( \WP_Post $post ): bool => self::POST_TYPE !== $post->post_type ) );
+	}
+
+	/**
+	 * Copy sender defaults into new templates once, including native auto-drafts.
+	 *
+	 * @param int      $post_id New post ID.
+	 * @param \WP_Post $post    Inserted post.
+	 * @param bool     $update  Whether the post already existed.
+	 */
+	public static function seed_sender_defaults( int $post_id, \WP_Post $post, bool $update ): void {
+		if ( $update || self::POST_TYPE !== $post->post_type ) {
+			return;
+		}
+		Storage::add_post_meta( $post_id, 'campaignbridge_sender_name', (string) Storage::get_option( 'campaignbridge_from_name', '' ), true );
+		Storage::add_post_meta( $post_id, 'campaignbridge_sender_email', (string) Storage::get_option( 'campaignbridge_from_email', '' ), true );
+	}
+
+	/**
+	 * Keep native editor routes private while allowing campaign title lookups.
+	 *
+	 * @param mixed                $response Previous filter result.
+	 * @param array<string, mixed> $handler  Matched REST handler.
+	 * @param \WP_REST_Request     $request  Current request.
+	 * @return mixed
+	 */
+	public static function restrict_rest_access( mixed $response, array $handler, \WP_REST_Request $request ): mixed {
+		$route = strtolower( $request->get_route() );
+		$base  = '/wp/v2/' . self::POST_TYPE;
+		if ( ( $base !== $route && ! str_starts_with( $route, $base . '/' ) ) || ! in_array( $request->get_method(), array( 'GET', 'HEAD' ), true ) || \current_user_can( Capabilities::EDIT_TEMPLATES ) ) {
+			return $response;
+		}
+
+		// The campaign UI only needs published template IDs and titles.
+		$campaign_caps = array( Capabilities::MANAGE, Capabilities::CREATE_CAMPAIGNS, Capabilities::SEND_CAMPAIGNS, Capabilities::TEST_CAMPAIGNS, Capabilities::VIEW_REPORTS );
+		if ( $base === $route && array_filter( $campaign_caps, 'current_user_can' ) ) {
+			$request->set_param( 'context', 'view' );
+			$request->set_param( 'status', array( 'publish' ) );
+			$request->set_param( '_fields', 'id,title' );
+			$request->set_param( 'search_columns', array( 'post_title' ) );
+			return $response;
+		}
+
+		return new \WP_Error( 'campaignbridge_template_access_denied', __( 'You do not have permission to access email templates.', 'campaignbridge' ), array( 'status' => rest_authorization_required_code() ) );
 	}
 
 	/**
@@ -294,6 +362,7 @@ class Post_Type_Email_Template {
 				$field_key,
 				array(
 					'show_in_rest'      => true,
+					'description'       => ! empty( $config['legacy'] ) ? __( 'Historical template metadata retained for compatibility. This field does not affect compiled emails or delivery.', 'campaignbridge' ) : '',
 					'single'            => true,
 					'type'              => $config['type'],
 					'sanitize_callback' => $sanitize_callback,
@@ -332,7 +401,7 @@ class Post_Type_Email_Template {
 		return array(
 			'labels'              => $labels,
 			'public'              => false,
-			'publicly_queryable'  => true,
+			'publicly_queryable'  => false,
 			'show_ui'             => true,
 			'show_in_menu'        => 'campaignbridge',
 			'show_in_admin_bar'   => false,

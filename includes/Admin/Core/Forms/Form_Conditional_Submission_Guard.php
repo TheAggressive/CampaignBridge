@@ -9,7 +9,6 @@ declare(strict_types=1);
 
 namespace CampaignBridge\Admin\Core\Forms;
 
-use CampaignBridge\Core\Client_Address;
 use CampaignBridge\Core\Error_Handler;
 
 if ( ! defined( 'ABSPATH' ) ) {
@@ -81,12 +80,9 @@ final class Form_Conditional_Submission_Guard {
 		Error_Handler::warning(
 			'Potential form manipulation detected in conditional fields',
 			array(
-				'issues'      => $issues,
+				'issue_count' => count( $issues ),
 				'field_count' => count( $data ),
-				'form_data'   => Form_Log_Sanitizer::sanitize( $data ),
 				'user_id'     => get_current_user_id(),
-				'user_ip'     => Client_Address::get(),
-				'timestamp'   => current_time( 'mysql' ),
 			)
 		);
 	}

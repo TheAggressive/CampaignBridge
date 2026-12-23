@@ -1,7 +1,10 @@
 import { strict as assert } from 'node:assert';
 import test from 'node:test';
+import { bundledException } from './audit-bundle-plugin.mjs';
 
 import {
+  advisoryFingerprint,
+  auditArguments,
   classifyAttempt,
   countFindings,
   decide,
@@ -239,33 +242,88 @@ test('production dependencies count both runtime sections', () => {
   });
 });
 
-test('an empty production set skips the request without claiming safety', () => {
+test('only a completely empty manifest can skip the audit', () => {
+  assert.equal(auditArguments({}, LEVEL), null);
+  assert.deepEqual(
+    auditArguments({ devDependencies: { webpack: '5.0.0' } }, LEVEL),
+    ['audit', '--audit-level', LEVEL, '--json']
+  );
+  assert.deepEqual(
+    auditArguments({ dependencies: { runtime: '1.0.0' } }, LEVEL),
+    ['audit', '--audit-level', LEVEL, '--json']
+  );
   const decision = decide({
     outcome: OUTCOMES.EMPTY,
-    counts: { production: 0, development: 61 },
+    counts: { production: 0, development: 0 },
     attempts: 0,
     isCI: true,
     level: LEVEL,
   });
-
-  assert.equal(decision.exitCode, 0);
   assert.equal(decision.severity, 'warn');
-  const text = decision.lines.join('\n');
-  // The operator must be told what was not checked.
-  assert.match(text, /61 devDependencies are NOT covered/);
-  assert.doesNotMatch(text, /no .*advisories/);
+  assert.match(decision.lines.join('\n'), /no dependencies/);
 });
 
-test('an empty production set behaves identically in CI and locally', () => {
-  const base = {
-    outcome: OUTCOMES.EMPTY,
-    counts: { production: 0, development: 3 },
-    attempts: 0,
-    level: LEVEL,
+test('temporary exceptions require identical versions, paths, severity and unexpired dates', () => {
+  const finding = {
+    github_advisory_id: 'GHSA-example',
+    module_name: 'example',
+    severity: 'high',
+    findings: [{ version: '1.0.0', paths: ['.>build-tool>example'] }],
   };
-
-  assert.deepEqual(
-    decide({ ...base, isCI: true }),
-    decide({ ...base, isCI: false })
+  const exception = {
+    id: finding.github_advisory_id,
+    module: finding.module_name,
+    severity: finding.severity,
+    fingerprint: advisoryFingerprint(finding),
+    expires: '2027-01-22',
+    reason: 'Waiting for upstream compatible release',
+  };
+  const check = (advisory, today) =>
+    attempt({
+      stdout: report(NO_VULNERABILITIES, { finding: advisory }),
+      exceptions: [exception],
+      today,
+    });
+  const accepted = check(finding, '2026-12-23');
+  assert.equal(accepted.outcome, OUTCOMES.CLEAN);
+  assert.equal(verdict(accepted).severity, 'warn');
+  assert.equal(check(finding, '2027-01-23').outcome, OUTCOMES.VULNERABLE);
+  assert.equal(
+    check({ ...finding, severity: 'critical' }, '2026-12-23').outcome,
+    OUTCOMES.VULNERABLE
   );
+  assert.equal(
+    check(
+      {
+        ...finding,
+        findings: [{ version: '1.0.0', paths: ['.>runtime>example'] }],
+      },
+      '2026-12-23'
+    ).outcome,
+    OUTCOMES.VULNERABLE
+  );
+  assert.equal(
+    check(
+      {
+        ...finding,
+        findings: [{ version: '1.1.0', paths: ['.>build-tool>example'] }],
+      },
+      '2026-12-23'
+    ).outcome,
+    OUTCOMES.VULNERABLE
+  );
+});
+
+test('a temporary build-time exception fails when its exact vulnerable version is bundled', () => {
+  const entries = [{ module: 'uuid', versions: ['9.0.1'], id: 'GHSA-example' }];
+  const old = () => JSON.stringify({ version: '9.0.1' });
+  const fixed = () => JSON.stringify({ version: '14.0.2' });
+  const resource =
+    '/project/node_modules/.pnpm/uuid@9.0.1/node_modules/uuid/dist/index.js';
+  assert.equal(
+    bundledException(resource, entries, old),
+    'uuid@9.0.1 (GHSA-example)'
+  );
+  assert.equal(bundledException(resource, entries, fixed), null);
+  assert.equal(bundledException('/project/src/editor.ts', entries, old), null);
 });

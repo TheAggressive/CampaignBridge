@@ -36,12 +36,41 @@ class Error_Handler {
 	 */
 	private int $log_level;
 
+	/** Fixed diagnostic events; arbitrary exception and provider text must never be logged. */
+	private const EVENTS = array(
+		'CampaignBridge API key decryption failed',
+		'CampaignBridge master encryption key rotated',
+		'Batch meta update completed',
+		'Outbound HTTP request refused: untrusted origin',
+		'HTTP request failed after retries',
+		'HTTP request retry',
+		'Invalid nonce in decrypt request',
+		'Provider credential revealed',
+		'Failed to decrypt field value via REST API',
+		'Invalid nonce in encrypt request',
+		'Failed to encrypt field value via REST API',
+		'Conditional evaluation exceeded maximum depth (circular dependency?)',
+		'Circular dependency detected in conditional logic',
+		'Provider connection removed',
+		'Conditional evaluation error',
+		'Failed to encrypt form field',
+		'Potential form manipulation detected in conditional fields',
+		'Form registry registration failed',
+		'Form registry invalid configuration',
+		'Provider webhooks changed',
+		'Unknown provider schema field type',
+		'Exception occurred',
+	);
+
 	/**
-	 * Log file path
+	 * Debug log for this installation.
 	 *
 	 * @var string
 	 */
 	private string $log_file;
+
+	/** Maximum debug log size before a new log is started. */
+	private const MAX_LOG_BYTES = 1024 * 1024;
 
 	/**
 	 * Singleton instance
@@ -53,11 +82,16 @@ class Error_Handler {
 	/**
 	 * Constructor
 	 *
-	 * Initializes the error handler with default log level and file path.
+	 * Initializes the error handler with the configured log level.
 	 */
 	public function __construct() {
 		$this->log_level = $this->get_log_level();
-		$this->log_file  = get_temp_dir() . 'campaignbridge.log';
+		$this->log_file  = self::debug_log_path();
+	}
+
+	/** Resolve the installation-specific debug file used for diagnostics and uninstall. */
+	public static function debug_log_path(): string {
+		return get_temp_dir() . 'campaignbridge-' . hash( 'sha256', ABSPATH . '|' . get_current_blog_id() ) . '.log';
 	}
 
 	/**
@@ -80,13 +114,7 @@ class Error_Handler {
 	public function handle_exception( \Throwable $exception, string $context = '' ): void {
 		$this->error(
 			'Exception occurred',
-			array(
-				'message' => $exception->getMessage(),
-				'file'    => $exception->getFile(),
-				'line'    => $exception->getLine(),
-				'trace'   => $exception->getTraceAsString(),
-				'context' => $context,
-			)
+			array( 'line' => $exception->getLine() )
 		);
 
 		// In production, show user-friendly error.
@@ -181,21 +209,21 @@ class Error_Handler {
 		$sanitized_context = $this->sanitize_log_context( $context );
 
 		$log_entry = array(
-			'timestamp'   => current_time( 'mysql' ),
-			'level'       => $this->get_level_name( $level ),
-			'message'     => $message,
-			'context'     => $sanitized_context,
-			'user_id'     => get_current_user_id(),
-			'request_uri' => sanitize_url( wp_unslash( $_SERVER['REQUEST_URI'] ?? '' ) ),
+			'timestamp' => current_time( 'mysql' ),
+			'level'     => $this->get_level_name( $level ),
+			'message'   => in_array( $message, self::EVENTS, true ) ? $message : 'Diagnostic event',
+			'context'   => $sanitized_context,
+			'user_id'   => get_current_user_id(),
 		);
 
 		$log_line = wp_json_encode( $log_entry ) . PHP_EOL;
 
-		// Use error_log for production or file_put_contents for development.
 		if ( WP_DEBUG ) {
-			file_put_contents( $this->log_file, $log_line, FILE_APPEND | LOCK_EX ); // phpcs:ignore WordPress.WP.AlternativeFunctions.file_system_operations_file_put_contents,WordPressVIPMinimum.Functions.RestrictedFunctions.file_ops_file_put_contents,CampaignBridge.Standard.Sniffs.Logging.DirectLogging.DirectLoggingFunction -- Debug-only logging writes to the platform-approved temporary directory.
+			clearstatcache( true, $this->log_file );
+			$append = ! is_file( $this->log_file ) || filesize( $this->log_file ) < self::MAX_LOG_BYTES;
+			file_put_contents( $this->log_file, $log_line, LOCK_EX | ( $append ? FILE_APPEND : 0 ) ); // phpcs:ignore WordPress.WP.AlternativeFunctions.file_system_operations_file_put_contents,WordPressVIPMinimum.Functions.RestrictedFunctions.file_ops_file_put_contents,CampaignBridge.Standard.Sniffs.Logging.DirectLogging.DirectLoggingFunction -- Bounded installation-specific debug diagnostics.
 		} else {
-			error_log( $log_line ); // phpcs:ignore WordPress.PHP.DevelopmentFunctions.error_log_error_log,CampaignBridge.Standard.Sniffs.Logging.DirectLogging.DirectLoggingFunction -- Production logging within Error_Handler.
+			error_log( $log_line ); // phpcs:ignore WordPress.PHP.DevelopmentFunctions.error_log_error_log,CampaignBridge.Standard.Sniffs.Logging.DirectLogging.DirectLoggingFunction -- Central structured diagnostic logging.
 		}
 	}
 
@@ -231,28 +259,21 @@ class Error_Handler {
 	 */
 	private function sanitize_log_context( array $context ): array {
 		$sanitized = array();
-
-		foreach ( $context as $key => $value ) {
-			$key = sanitize_key( $key );
-
-			if ( is_string( $value ) ) {
-				// Truncate long strings to prevent memory issues.
-				$value = mb_substr( $value, 0, 500 );
-				$value = sanitize_text_field( $value );
-			} elseif ( is_array( $value ) ) {
-				// Limit array depth and size.
-				$value = $this->sanitize_log_context( $value );
-				if ( count( $value ) > 10 ) {
-					$value = array_slice( $value, 0, 10 );
-				}
-			} elseif ( is_object( $value ) ) {
-				// Convert objects to string representation.
-				$value = 'Object(' . get_class( $value ) . ')';
+		foreach ( array( 'version', 'processed', 'batches', 'execution_time', 'errors', 'attempts', 'attempt', 'user_id', 'line', 'field_count', 'issue_count', 'changed', 'failed' ) as $key ) {
+			$value = $context[ $key ] ?? null;
+			if ( is_int( $value ) || is_float( $value ) || is_bool( $value ) ) {
+				$sanitized[ $key ] = $value;
 			}
-
-			$sanitized[ $key ] = $value;
 		}
-
+		foreach ( array(
+			'provider' => array( 'mailchimp', 'html' ),
+			'method'   => array( 'GET', 'POST', 'PUT', 'PATCH', 'DELETE', 'HEAD' ),
+			'action'   => array( 'enable', 'disable', 'rotate' ),
+		) as $key => $allowed ) {
+			if ( in_array( $context[ $key ] ?? null, $allowed, true ) ) {
+				$sanitized[ $key ] = $context[ $key ];
+			}
+		}
 		return $sanitized;
 	}
 
@@ -318,48 +339,5 @@ class Error_Handler {
 			'ERROR'   => self::LOG_LEVEL_ERROR,
 			default   => self::LOG_LEVEL_INFO,
 		};
-	}
-
-	/**
-	 * Register WordPress error handling hooks
-	 *
-	 * @return void
-	 */
-	public function register_error_handler(): void {
-		// Use WordPress hooks instead of PHP error handlers for better security.
-		\add_action( 'wp_php_error', array( $this, 'handle_wp_php_error' ), 10, 2 );
-		\add_action( 'wp_die_handler', array( $this, 'handle_wp_die' ) );
-	}
-
-	/**
-	 * Handle WordPress PHP errors
-	 *
-	 * @param array<string, mixed> $error Error details.
-	 * @param string               $message Error message.
-	 * @return void
-	 */
-	public function handle_wp_php_error( array $error, string $message ): void {
-		$this->error(
-			'WordPress PHP Error',
-			array(
-				'message' => $message,
-				'error'   => $error,
-			)
-		);
-	}
-
-	/**
-	 * Handle WordPress die events
-	 *
-	 * @param string $message Die message.
-	 * @return void
-	 */
-	public function handle_wp_die( string $message ): void {
-		$this->error(
-			'WordPress Die Event',
-			array(
-				'message' => $message,
-			)
-		);
 	}
 }

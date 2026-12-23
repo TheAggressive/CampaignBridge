@@ -10,7 +10,6 @@ export { performanceMonitor } from './performance-monitor';
 export { FormValidator } from './validation';
 
 // Mock implementations for testing
-export { MockConditionalCache, MockPerformanceMonitor } from './types';
 
 // Type exports organized by module
 export type { CacheStats } from './cache';
