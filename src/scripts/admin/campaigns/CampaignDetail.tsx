@@ -238,7 +238,14 @@ export function CampaignDetail({
         )}
       </div>
       {failure && (
-        <Notice status='error' isDismissible={false}>
+        <Notice
+          status={
+            failure.code === 'campaignbridge_campaign_snapshot_expired'
+              ? 'info'
+              : 'error'
+          }
+          isDismissible={false}
+        >
           {failure.code === CONFLICT
             ? __(
                 'This campaign changed since you opened it. Reload to see the latest version before trying again.',

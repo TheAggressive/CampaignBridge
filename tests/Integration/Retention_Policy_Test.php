@@ -48,8 +48,9 @@ final class Retention_Policy_Test extends Test_Case {
 	public function test_existing_defaults_preserve_audit_history_and_expire_successful_jobs(): void {
 		self::assertSame(
 			array(
-				'job_days'   => '7d',
-				'audit_days' => 'forever',
+				'job_days'               => '7d',
+				'audit_days'             => 'forever',
+				'archived_artifact_days' => 'forever',
 			),
 			$this->policy->current()
 		);
@@ -115,8 +116,9 @@ final class Retention_Policy_Test extends Test_Case {
 		self::assertTrue(
 			$this->policy->save(
 				array(
-					'job_days'   => 'forever',
-					'audit_days' => 'forever',
+					'job_days'               => 'forever',
+					'audit_days'             => 'forever',
+					'archived_artifact_days' => 'forever',
 				)
 			)
 		);
@@ -141,8 +143,9 @@ final class Retention_Policy_Test extends Test_Case {
 		);
 		self::assertSame(
 			array(
-				'job_days'   => 'forever',
-				'audit_days' => 'forever',
+				'job_days'               => 'forever',
+				'audit_days'             => 'forever',
+				'archived_artifact_days' => 'forever',
 			),
 			$this->policy->current()
 		);

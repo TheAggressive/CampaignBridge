@@ -21,6 +21,7 @@ final class Campaign_Workflow_Error {
 	public const INVALID_INPUT        = 'invalid_input';
 	public const VALIDATION_FAILED    = 'validation_failed';
 	public const MISSING_SNAPSHOT     = 'missing_snapshot';
+	public const SNAPSHOT_EXPIRED     = 'snapshot_expired';
 	public const APPROVAL_NOT_ALLOWED = 'approval_not_allowed';
 	public const FORBIDDEN            = 'forbidden';
 	public const PERSISTENCE_FAILED   = 'persistence_failed';
@@ -118,6 +119,7 @@ final class Campaign_Workflow_Error {
 			self::INVALID_INPUT,
 			self::VALIDATION_FAILED,
 			self::MISSING_SNAPSHOT,
+			self::SNAPSHOT_EXPIRED,
 			self::APPROVAL_NOT_ALLOWED,
 			self::FORBIDDEN,
 			self::PERSISTENCE_FAILED,

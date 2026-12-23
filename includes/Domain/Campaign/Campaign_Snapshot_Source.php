@@ -23,6 +23,14 @@ interface Campaign_Snapshot_Source {
 	public function get( string $id ): ?Campaign_Snapshot;
 
 	/**
+	 * Whether a snapshot belonging to this campaign has expired under retention.
+	 *
+	 * @param string $id Snapshot ID.
+	 * @param string $campaign_id Campaign ID.
+	 */
+	public function content_expired( string $id, string $campaign_id ): bool;
+
+	/**
 	 * Insert only; an existing identity or campaign revision is never replaced.
 	 *
 	 * @param Campaign_Snapshot $snapshot The campaign snapshot.
