@@ -15,7 +15,12 @@ export interface PostItem {
  */
 export const DEFAULT_EXCERPT_MAX_WORDS = 50;
 
-const postRequests = new Map<string, Promise<PostItem[]>>();
+export interface PostPage {
+  items: PostItem[];
+  has_more: boolean;
+}
+
+const postRequests = new Map<string, Promise<PostPage>>();
 
 /**
  * Share post-selector requests across every card using the same post type.
@@ -26,22 +31,27 @@ const postRequests = new Map<string, Promise<PostItem[]>>();
  */
 export function fetchPosts(
   postType: string,
-  maxWords = DEFAULT_EXCERPT_MAX_WORDS
-): Promise<PostItem[]> {
-  const cacheKey = `${postType}:${maxWords}`;
+  maxWords = DEFAULT_EXCERPT_MAX_WORDS,
+  page = 1,
+  search = '',
+  selectedId = 0
+): Promise<PostPage> {
+  const params = new URLSearchParams({
+    post_type: postType,
+    maxWords: String(maxWords),
+    page: String(page),
+    search,
+    selected_id: String(selectedId),
+  });
+  const cacheKey = params.toString();
   const cached = postRequests.get(cacheKey);
   if (cached) {
     return cached;
   }
 
-  const params = new URLSearchParams({
-    post_type: postType,
-    maxWords: String(maxWords),
+  const request = apiFetch<PostPage>({
+    path: `/campaignbridge/v1/posts?${cacheKey}`,
   });
-
-  const request = apiFetch<{ items?: PostItem[] }>({
-    path: `/campaignbridge/v1/posts?${params.toString()}`,
-  }).then(response => response.items ?? []);
 
   const evict = () => {
     if (postRequests.get(cacheKey) === request) {

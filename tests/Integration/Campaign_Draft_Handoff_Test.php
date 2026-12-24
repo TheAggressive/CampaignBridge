@@ -19,6 +19,7 @@ use CampaignBridge\Domain\Provider\Discovery_Batch;
 use CampaignBridge\Domain\Provider\Discovery_Kind;
 use CampaignBridge\Domain\Provider\Discovery_Result;
 use CampaignBridge\Domain\Provider\Action_Outcome;
+use CampaignBridge\Domain\Provider\Remote_Draft_State;
 use CampaignBridge\Domain\Provider\Draft_Outcome;
 use CampaignBridge\Post_Types\Post_Type_Email_Template;
 use CampaignBridge\Providers\Mailchimp_Discovery;
@@ -221,6 +222,50 @@ final class Campaign_Draft_Handoff_Test extends Test_Case {
 		self::assertCount( 1, $this->attempts->for_campaign( $campaign->id() ) );
 	}
 
+	public function test_an_older_unconfirmed_create_blocks_new_drafts_beyond_the_history_page(): void {
+		$campaign = $this->approved_campaign();
+		$this->gateway->create_outcomes = array( Draft_Outcome::from_create_error( Provider_Error::timeout( 'mailchimp_connection_timeout', 'Mailchimp request timed out.', 'mailchimp' ) ) );
+		$first = $this->handoff->create_draft( $this->approver, $campaign->id(), $campaign->version(), 'old-create', self::settings() );
+		$prior = $first->attempt();
+		self::assertNotNull( $prior );
+		$newer = gmdate( 'Y-m-d\TH:i:s\Z', (int) strtotime( $prior->created_at() ) + 1 );
+		for ( $i = 0; $i < 51; ++$i ) {
+			$history = Delivery_Attempt::from_array(
+				array_merge(
+					$prior->to_array(),
+					array(
+						'id'              => "history-test-{$i}",
+						'operation'       => 'test_send',
+						'idempotency_key' => "history-test-{$i}",
+						'status'          => 'failed',
+						'retryability'    => 'retryable',
+						'created_at'      => $newer,
+						'updated_at'      => $newer,
+					)
+				)
+			);
+			self::assertTrue( $this->attempts->add( $history ) );
+		}
+
+		$result = $this->handoff->create_draft( $this->approver, $campaign->id(), $campaign->version(), 'new-create', self::settings() );
+
+		self::assertSame( Campaign_Workflow_Error::RECONCILIATION_REQUIRED, $result->error()?->code() );
+		self::assertSame( 1, $this->gateway->creates );
+	}
+
+	public function test_provider_exception_is_recorded_as_an_unconfirmed_create(): void {
+		$campaign = $this->approved_campaign();
+		$this->gateway->during_create = static function (): void {
+			throw new \RuntimeException( 'Synthetic failure after the provider received the create request' );
+		};
+		$result = $this->handoff->create_draft( $this->approver, $campaign->id(), $campaign->version(), 'exception-draft', self::settings() );
+		self::assertSame( Campaign_Workflow_Error::RECONCILIATION_REQUIRED, $result->error()?->code() );
+		self::assertSame( 'unknown', $this->attempts->for_campaign( $campaign->id() )[0]->status() );
+		$retry = $this->handoff->create_draft( $this->approver, $campaign->id(), $campaign->version(), 'new-draft', self::settings() );
+		self::assertSame( Campaign_Workflow_Error::RECONCILIATION_REQUIRED, $retry->error()?->code() );
+		self::assertSame( 1, $this->gateway->creates );
+	}
+
 	public function test_definite_failure_creates_nothing_and_needs_a_new_key_to_retry(): void {
 		$campaign                       = $this->approved_campaign();
 		$this->gateway->create_outcomes = array(
@@ -265,6 +310,21 @@ final class Campaign_Draft_Handoff_Test extends Test_Case {
 		self::assertSame( array( 1, 1 ), array( $this->gateway->creates, $this->gateway->syncs ), 'Resuming re-asserts the existing draft and creates nothing.' );
 		self::assertSame( Campaign_Draft_Handoff::OBSERVED_DRAFT, $this->references->get( $campaign->id(), 'mailchimp' )?->observed_state() );
 		self::assertSame( 'provider_draft', $this->campaigns->get( $campaign->id() )?->state() );
+	}
+
+	public function test_resuming_a_draft_that_has_been_scheduled_outside_campaignbridge_is_refused(): void {
+		$campaign = $this->approved_campaign();
+		$this->gateway->create_outcomes = array(
+			Draft_Outcome::content_pending( 'mc0001', Provider_Error::from_category( Provider_Error_Category::PROVIDER_ERROR, 'mailchimp_provider_error', 'Mailchimp service returned an error.', 'mailchimp' ) ),
+		);
+		$this->handoff->create_draft( $this->approver, $campaign->id(), $campaign->version(), 'draft-key-1', self::settings() );
+		$this->gateway->remote_status = Remote_Draft_State::SCHEDULED;
+
+		$result = $this->handoff->create_draft( $this->approver, $campaign->id(), $campaign->version(), 'draft-key-2', self::settings() );
+
+		self::assertSame( Campaign_Workflow_Error::RECONCILIATION_REQUIRED, $result->error()?->code() );
+		self::assertSame( 0, $this->gateway->syncs );
+		self::assertSame( 'approved', $this->campaigns->get( $campaign->id() )?->state() );
 	}
 
 	public function test_a_resumed_draft_is_re_targeted_after_approval_was_revoked_and_changed(): void {

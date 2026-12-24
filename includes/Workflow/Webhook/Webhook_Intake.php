@@ -10,6 +10,7 @@ declare(strict_types=1);
 namespace CampaignBridge\Workflow\Webhook;
 
 use CampaignBridge\Domain\Campaign\Campaign_Source;
+use CampaignBridge\Domain\Campaign\Campaign_Transaction;
 use CampaignBridge\Domain\Campaign\Remote_Campaign_Reference_Source;
 use CampaignBridge\Domain\Provider\Provider_Webhook_Receiver;
 use CampaignBridge\Domain\Webhook\Webhook_Receipt_Source;
@@ -56,6 +57,7 @@ final class Webhook_Intake {
 	 * @param Campaign_Source                  $campaigns     Campaign storage.
 	 * @param Job_Queue                        $queue         Queues the hinted reconciliation.
 	 * @param Campaign_Clock                   $clock         Source of the current time.
+	 * @param Campaign_Transaction             $transaction   Commits the receipt and reconciliation hint together.
 	 * @phpstan-param \Closure(string): string $decrypt
 	 */
 	public function __construct(
@@ -66,7 +68,8 @@ final class Webhook_Intake {
 		private readonly Remote_Campaign_Reference_Source $references,
 		private readonly Campaign_Source $campaigns,
 		private readonly Job_Queue $queue,
-		private readonly Campaign_Clock $clock
+		private readonly Campaign_Clock $clock,
+		private readonly Campaign_Transaction $transaction
 	) {}
 
 	/**
@@ -92,28 +95,35 @@ final class Webhook_Intake {
 		if ( null === $event ) {
 			return self::MALFORMED;
 		}
-		$first = $this->receipts->record( $delivery->key(), $delivery->expires_at(), $now );
-		if ( null === $first ) {
-			return self::UNAVAILABLE;
-		}
-		if ( ! $first ) {
-			return self::DUPLICATE;
-		}
+		$outcome   = self::UNAVAILABLE;
+		$committed = $this->transaction->run(
+			function () use ( $delivery, $event, $now, &$outcome ): bool {
+				$first = $this->receipts->record( $delivery->key(), $delivery->expires_at(), $now );
+				if ( null === $first ) {
+					return false;
+				}
+				if ( ! $first ) {
+					$outcome = self::DUPLICATE;
+					return true;
+				}
 
-		$remote_id = $event->remote_campaign_id();
-		if ( null === $remote_id ) {
-			return self::IGNORED;
-		}
-		$reference = $this->references->find_remote( $this->receiver->slug(), $remote_id );
-		$campaign  = null === $reference ? null : $this->campaigns->get( $reference->campaign_id() );
-		if ( null === $campaign || ! Reconcile_Cadence::is_watched( $campaign->state() ) ) {
-			// Not a CampaignBridge campaign, or one with nothing left to settle.
-			return self::IGNORED;
-		}
+				$remote_id = $event->remote_campaign_id();
+				$reference = null === $remote_id ? null : $this->references->find_remote( $this->receiver->slug(), $remote_id );
+				$campaign  = null === $reference ? null : $this->campaigns->get( $reference->campaign_id() );
+				if ( null === $campaign || ! Reconcile_Cadence::is_watched( $campaign->state() ) ) {
+					$outcome = self::IGNORED;
+					return true;
+				}
 
-		return null === $this->queue->enqueue( Campaign_Reconcile_Job::HINT_TYPE, 'campaign', $campaign->id() )
-			? self::UNAVAILABLE
-			: self::ACCEPTED;
+				if ( null === $this->queue->enqueue( Campaign_Reconcile_Job::HINT_TYPE, 'campaign', $campaign->id() ) ) {
+					return false;
+				}
+				$outcome = self::ACCEPTED;
+				return true;
+			}
+		);
+
+		return $committed ? $outcome : self::UNAVAILABLE;
 	}
 
 	/**

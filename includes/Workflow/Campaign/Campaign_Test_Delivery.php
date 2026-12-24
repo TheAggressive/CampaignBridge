@@ -26,6 +26,7 @@ use CampaignBridge\Domain\Campaign\Delivery_Attempt_Status;
 use CampaignBridge\Domain\Campaign\Delivery_Operation;
 use CampaignBridge\Domain\Campaign\Delivery_Policy_Source;
 use CampaignBridge\Domain\Campaign\Provider_Error;
+use CampaignBridge\Domain\Campaign\Provider_Error_Category;
 use CampaignBridge\Domain\Campaign\Remote_Campaign_Reference;
 use CampaignBridge\Domain\Campaign\Remote_Campaign_Reference_Source;
 use CampaignBridge\Domain\Campaign\Retryability;
@@ -201,7 +202,11 @@ final class Campaign_Test_Delivery {
 		if ( $snapshot instanceof Campaign_Workflow_Error ) {
 			return $this->refuse( $snapshot->code(), $snapshot->message(), $actor, $campaign_id, $campaign );
 		}
-		if ( self::QUOTA <= $this->recent_tests( $campaign_id ) ) {
+		$recent = $this->recent_tests( $campaign_id );
+		if ( null === $recent ) {
+			return $this->refuse( Campaign_Workflow_Error::PERSISTENCE_FAILED, 'The test delivery quota could not be verified.', $actor, $campaign_id, $campaign );
+		}
+		if ( self::QUOTA <= $recent ) {
 			return $this->refuse( Campaign_Workflow_Error::RATE_LIMITED, sprintf( 'This campaign has reached its limit of %d test sends per day.', self::QUOTA ), $actor, $campaign_id, $campaign );
 		}
 		$content = ( new Campaign_Draft_Content_Builder( $this->tokens, $this->discovery, $this->consent ) )->build( $this->gateway->slug(), $snapshot, (string) $campaign->audience_reference(), $settings, $reference->remote_id() );
@@ -218,15 +223,22 @@ final class Campaign_Test_Delivery {
 			// A concurrent request claimed this key first; its outcome is not ours to assume.
 			return $this->refuse( Campaign_Workflow_Error::RECONCILIATION_REQUIRED, 'Another test request with this key is already in progress.', $actor, $campaign_id, $campaign );
 		}
-		if ( self::QUOTA < $this->recent_tests( $campaign_id ) ) {
-			// Concurrent requests filled the quota after the first check; give way without sending.
+		$recent = $this->recent_tests( $campaign_id );
+		if ( null === $recent || self::QUOTA < $recent ) {
+			// Recheck the quota after claiming the attempt, before contacting the provider.
 			$released = $this->settled( $attempt, Delivery_Attempt_Status::FAILED, Retryability::NOT_RETRYABLE );
 			$stored   = $this->attempts->update_result( $released );
 
-			return $this->refuse( Campaign_Workflow_Error::RATE_LIMITED, sprintf( 'This campaign has reached its limit of %d test sends per day.', self::QUOTA ), $actor, $campaign_id, $campaign, 'failure', $stored ? $released : $attempt );
+			return null === $recent
+				? $this->refuse( Campaign_Workflow_Error::PERSISTENCE_FAILED, 'The test delivery quota could not be verified.', $actor, $campaign_id, $campaign, 'failure', $stored ? $released : $attempt )
+				: $this->refuse( Campaign_Workflow_Error::RATE_LIMITED, sprintf( 'This campaign has reached its limit of %d test sends per day.', self::QUOTA ), $actor, $campaign_id, $campaign, 'failure', $stored ? $released : $attempt );
 		}
 
-		$outcome = $this->gateway->send_test( $settings, $reference->remote_id(), $delivery );
+		try {
+			$outcome = $this->gateway->send_test( $settings, $reference->remote_id(), $delivery );
+		} catch ( \Throwable ) {
+			$outcome = Action_Outcome::from_error( Provider_Error::from_category( Provider_Error_Category::UNKNOWN, 'provider_call_failed', 'The provider call failed unexpectedly.', $this->gateway->slug() ) );
+		}
 
 		return match ( $outcome->status() ) {
 			Action_Outcome::ACCEPTED   => $this->sent( $actor, $campaign, $reference, $attempt, $snapshot, $delivery ),
@@ -259,15 +271,10 @@ final class Campaign_Test_Delivery {
 	 * @param string $campaign_id Campaign ID.
 	 * @phpstan-impure
 	 */
-	private function recent_tests( string $campaign_id ): int {
+	private function recent_tests( string $campaign_id ): ?int {
 		$since = gmdate( 'Y-m-d\TH:i:s\Z', (int) strtotime( $this->clock->now() ) - self::QUOTA_WINDOW );
 
-		return count(
-			array_filter(
-				$this->attempts->for_campaign( $campaign_id, 100 ),
-				static fn ( Delivery_Attempt $attempt ): bool => Delivery_Operation::TEST_SEND === $attempt->operation() && $attempt->created_at() >= $since
-			)
-		);
+		return $this->attempts->count_operation_since( $campaign_id, Delivery_Operation::TEST_SEND, $since );
 	}
 
 	/**

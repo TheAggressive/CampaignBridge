@@ -17,6 +17,7 @@ use CampaignBridge\Providers\Mailchimp_Discovery;
 use CampaignBridge\Providers\Mailchimp_Webhook_Gateway;
 use CampaignBridge\Providers\Mailchimp_Webhook_Receiver;
 use CampaignBridge\Repository\Campaign_Repository;
+use CampaignBridge\Repository\Database_Transaction;
 use CampaignBridge\Repository\Job_Repository;
 use CampaignBridge\Repository\Remote_Campaign_Reference_Repository;
 use CampaignBridge\Repository\Webhook_Receipt_Repository;
@@ -61,7 +62,8 @@ final class Webhook_Factory {
 			new Remote_Campaign_Reference_Repository(),
 			new Campaign_Repository(),
 			new Job_Queue( new Job_Repository(), $clock ),
-			$clock
+			$clock,
+			new Database_Transaction()
 		);
 	}
 

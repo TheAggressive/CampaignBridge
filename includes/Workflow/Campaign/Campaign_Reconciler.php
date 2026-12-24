@@ -193,7 +193,10 @@ final class Campaign_Reconciler {
 			return $this->refuse( Campaign_Workflow_Error::INVALID_INPUT, 'The campaign must target a provider that supports reconciliation.', $actor, $campaign_id, $campaign );
 		}
 
-		$unresolved = $this->unresolved( $campaign_id );
+		$unresolved = $this->attempts->matching_attempts( $campaign_id, self::RECONCILABLE, array( Delivery_Attempt_Status::PENDING, Delivery_Attempt_Status::UNKNOWN ) );
+		if ( null === $unresolved ) {
+			return $this->refuse( Campaign_Workflow_Error::PERSISTENCE_FAILED, 'Earlier delivery requests could not be verified.', $actor, $campaign_id, $campaign );
+		}
 		foreach ( $unresolved as $attempt ) {
 			$age = $this->age( $attempt );
 			if ( Delivery_Attempt_Status::PENDING === $attempt->status() && $age < self::SETTLE_SECONDS ) {
@@ -309,6 +312,12 @@ final class Campaign_Reconciler {
 			return $this->contradiction( $actor, $campaign, $reference, self::OBSERVED_OTHER, 'The provider reports a status CampaignBridge does not track, such as a cancellation in progress or an archived campaign. Resolve it in the provider, then reconcile again.', $unresolved, null, Campaign_Workflow_Error::REASON_UNTRACKED );
 		}
 		list( $target, $observed ) = $evidence;
+		if (
+			in_array( $target, array( Campaign_State::SCHEDULED, Campaign_State::SENDING, Campaign_State::SENT ), true )
+			&& ( $remote->audience_id() !== $campaign->audience_reference() || $remote->is_segmented() )
+		) {
+			return $this->contradiction( $actor, $campaign, $reference, $observed, 'The provider reports delivery to a different audience or segment than the approved campaign. Check the provider before any further delivery.', $unresolved, null, Campaign_Workflow_Error::REASON_CONTRADICTION );
+		}
 
 		$resolved = array();
 		foreach ( $unresolved as $attempt ) {
@@ -465,22 +474,6 @@ final class Campaign_Reconciler {
 		}
 
 		return Campaign_Reconcile_Result::failure( new Campaign_Workflow_Error( Campaign_Workflow_Error::RECONCILIATION_REQUIRED, $message, $reason ), $claimed, $observation, $unresolved[0] ?? null, $error );
-	}
-
-	/**
-	 * Pending or unknown attempts whose outcome provider state can prove.
-	 *
-	 * @param string $campaign_id Campaign ID.
-	 * @return array<int, Delivery_Attempt>
-	 */
-	private function unresolved( string $campaign_id ): array {
-		return array_values(
-			array_filter(
-				$this->attempts->for_campaign( $campaign_id, 100 ),
-				static fn ( Delivery_Attempt $attempt ): bool => in_array( $attempt->operation(), self::RECONCILABLE, true )
-					&& in_array( $attempt->status(), array( Delivery_Attempt_Status::PENDING, Delivery_Attempt_Status::UNKNOWN ), true )
-			)
-		);
 	}
 
 	/**

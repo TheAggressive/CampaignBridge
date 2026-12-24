@@ -298,6 +298,73 @@ async function insertSectionAndSelect(
   );
 }
 
+test('post card search finds older posts and retains a selection across searches', async ({
+  page,
+}) => {
+  await page.goto(NEW_TEMPLATE_PATH);
+  await waitForNativeEditor(page);
+  cleanupPostId = (await editorSnapshot(page)).postId;
+  const marker = `CB source ${Date.now()}`;
+  const sources: number[] = [];
+  try {
+    for (const name of ['Archive', 'Recent']) {
+      const id = await page.evaluate(
+        async ({ title, date }) => {
+          const apiFetch = (
+            globalThis as typeof globalThis & {
+              wp: { apiFetch: ApiFetch };
+            }
+          ).wp.apiFetch;
+          const post = await apiFetch<{ id: number }>({
+            path: '/wp/v2/posts',
+            method: 'POST',
+            data: { title, status: 'publish', date },
+          });
+          return post.id;
+        },
+        {
+          title: `${marker} ${name}`,
+          date:
+            name === 'Archive' ? '2020-01-01T00:00:00' : '2021-01-01T00:00:00',
+        }
+      );
+      sources.push(id);
+    }
+    await insertSectionAndSelect(page, [['campaignbridge/post-card', {}]], [0]);
+    const search = page.getByRole('searchbox', { name: 'Search posts' });
+    if (!(await search.isVisible())) {
+      await page.getByRole('button', { name: 'Settings', exact: true }).click();
+    }
+    const selector = page.getByRole('combobox', { name: 'Post', exact: true });
+    await search.fill(`${marker} Archive`);
+    await expect(selector.locator(`option[value="${sources[0]}"]`)).toHaveCount(
+      1
+    );
+    await selector.selectOption(String(sources[0]));
+    await search.fill(`${marker} Recent`);
+    await expect(selector.locator(`option[value="${sources[1]}"]`)).toHaveCount(
+      1
+    );
+    await expect(selector).toHaveValue(String(sources[0]));
+    await selector.selectOption(String(sources[1]));
+    await expect(selector).toHaveValue(String(sources[1]));
+  } finally {
+    await page.evaluate(async ids => {
+      const apiFetch = (
+        globalThis as typeof globalThis & {
+          wp: { apiFetch: ApiFetch };
+        }
+      ).wp.apiFetch;
+      for (const id of ids) {
+        await apiFetch({
+          path: `/wp/v2/posts/${id}?force=true`,
+          method: 'DELETE',
+        });
+      }
+    }, sources);
+  }
+});
+
 /** Search, resolve, and apply a Google Font through the block Styles panel. */
 async function applyGoogleFontToSelectedBlock(
   page: Page,

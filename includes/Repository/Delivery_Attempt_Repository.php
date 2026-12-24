@@ -12,6 +12,7 @@ namespace CampaignBridge\Repository;
 
 use CampaignBridge\Domain\Campaign\Delivery_Attempt;
 use CampaignBridge\Domain\Campaign\Delivery_Attempt_Source;
+use CampaignBridge\Domain\Campaign\Delivery_Attempt_Status;
 
 if ( ! defined( 'ABSPATH' ) ) {
 	exit;
@@ -106,6 +107,14 @@ final class Delivery_Attempt_Repository implements Delivery_Attempt_Source {
 			return true;
 		}
 
+		if (
+			in_array( $current->status(), array( Delivery_Attempt_Status::SUCCEEDED, Delivery_Attempt_Status::FAILED ), true )
+			|| Delivery_Attempt_Status::PENDING === $attempt->status()
+			|| $attempt->updated_at() < $current->updated_at()
+		) {
+			return false;
+		}
+
 		global $wpdb;
 		$updated = $wpdb->update( // phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery,WordPress.DB.DirectDatabaseQuery.NoCaching -- Identity-guarded repository write.
 			Schema_Manager::table( 'delivery_attempts' ),
@@ -116,11 +125,17 @@ final class Delivery_Attempt_Repository implements Delivery_Attempt_Source {
 				'remote_correlation' => $attempt->remote_correlation(),
 				'updated_at'         => Database_Values::to_database_time( $attempt->updated_at() ),
 			),
-			array( 'id' => $attempt->id() ),
+			array(
+				'id'                 => $attempt->id(),
+				'status'             => $current->status(),
+				'retryability'       => $current->retryability(),
+				'remote_correlation' => $current->remote_correlation(),
+				'updated_at'         => Database_Values::to_database_time( $current->updated_at() ),
+			),
 			array( '%d', '%s', '%s', '%s', '%s' ),
-			array( '%s' )
+			array( '%s', '%s', '%s', '%s', '%s' )
 		);
-		return 1 === $updated;
+		return 1 === $updated || ( 0 === $updated && $this->get( $attempt->id() )?->to_array() === $attempt->to_array() );
 	}
 
 	/**
@@ -152,6 +167,60 @@ final class Delivery_Attempt_Repository implements Delivery_Attempt_Source {
 			}
 		}
 		return $records;
+	}
+
+	/**
+	 * {@inheritDoc}
+	 */
+	public function matching_attempts( string $campaign_id, array $operations, array $statuses ): ?array {
+		if ( ! Schema_Manager::is_current() || array() === $operations || array() === $statuses ) {
+			return null;
+		}
+		global $wpdb;
+		$table                  = Schema_Manager::table( 'delivery_attempts' );
+		$operation_placeholders = implode( ', ', array_fill( 0, count( $operations ), '%s' ) );
+		$status_placeholders    = implode( ', ', array_fill( 0, count( $statuses ), '%s' ) );
+		$rows                   = $wpdb->get_results( // phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery,WordPress.DB.DirectDatabaseQuery.NoCaching -- Read the complete set of matching safety evidence.
+			$wpdb->prepare(
+				"SELECT * FROM {$table} WHERE campaign_id = %s AND operation IN ({$operation_placeholders}) AND status IN ({$status_placeholders}) ORDER BY created_at ASC, id ASC", // phpcs:ignore WordPress.DB.PreparedSQL.InterpolatedNotPrepared -- Allowlisted table and generated placeholders.
+				array_merge( array( $campaign_id ), $operations, $statuses )
+			),
+			ARRAY_A
+		);
+		if ( ! is_array( $rows ) || '' !== $wpdb->last_error ) {
+			return null;
+		}
+
+		$records = array();
+		foreach ( $rows as $row ) {
+			$record = $this->hydrate( $row );
+			if ( null === $record ) {
+				return null;
+			}
+			$records[] = $record;
+		}
+		return $records;
+	}
+
+	/**
+	 * {@inheritDoc}
+	 */
+	public function count_operation_since( string $campaign_id, string $operation, string $since ): ?int {
+		if ( ! Schema_Manager::is_current() ) {
+			return null;
+		}
+		global $wpdb;
+		$table = Schema_Manager::table( 'delivery_attempts' );
+		$count = $wpdb->get_var( // phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery,WordPress.DB.DirectDatabaseQuery.NoCaching -- Count quota evidence without limiting history.
+			$wpdb->prepare(
+				"SELECT COUNT(*) FROM {$table} WHERE campaign_id = %s AND operation = %s AND created_at >= %s", // phpcs:ignore WordPress.DB.PreparedSQL.InterpolatedNotPrepared -- Allowlisted table.
+				$campaign_id,
+				$operation,
+				Database_Values::to_database_time( $since )
+			)
+		);
+
+		return is_numeric( $count ) && '' === $wpdb->last_error ? (int) $count : null;
 	}
 
 	/**

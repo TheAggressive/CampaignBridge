@@ -98,6 +98,42 @@ class REST_API_Test extends Test_Case {
 		$this->assertStringContainsString( 'Test Post', $first_post['label'], 'Should contain test post title' );
 	}
 
+	/** Older selectable posts remain reachable and the current selection stays visible on other pages. */
+	public function test_posts_endpoint_supports_large_libraries_and_preserves_the_selection(): void {
+		wp_set_current_user( $this->create_test_user( array( 'role' => 'administrator' ) ) );
+		$older = $this->create_test_post( array( 'post_title' => 'Unique archive article', 'post_status' => 'publish', 'post_date' => '2020-01-01 00:00:00' ) );
+		for ( $i = 0; $i < 100; ++$i ) {
+			$this->create_test_post( array( 'post_title' => "Recent article {$i}", 'post_status' => 'publish', 'post_date' => '2021-01-01 00:00:00' ) );
+		}
+		$private = $this->create_test_post( array( 'post_title' => 'Unique archive private', 'post_status' => 'private' ) );
+		$protected = $this->create_test_post( array( 'post_title' => 'Unique archive protected', 'post_status' => 'publish', 'post_password' => 'protected' ) );
+
+		$request = new \WP_REST_Request( 'GET', '/campaignbridge/v1/posts' );
+		$first = rest_do_request( $request )->get_data();
+		self::assertCount( 100, $first['items'] );
+		self::assertTrue( $first['has_more'] );
+		self::assertNotContains( $older, array_column( $first['items'], 'id' ) );
+
+		$request->set_param( 'page', 2 );
+		$second = rest_do_request( $request )->get_data();
+		self::assertSame( array( $older ), array_column( $second['items'], 'id' ) );
+		self::assertFalse( $second['has_more'] );
+
+		$request->set_param( 'page', 1 );
+		$request->set_param( 'search', 'Unique archive' );
+		$request->set_param( 'selected_id', $private );
+		$search = rest_do_request( $request )->get_data();
+		self::assertSame( array( $older ), array_column( $search['items'], 'id' ) );
+
+		$request->set_param( 'selected_id', $protected );
+		self::assertSame( array( $older ), array_column( rest_do_request( $request )->get_data()['items'], 'id' ) );
+
+		$request->set_param( 'search', 'Recent article' );
+		$request->set_param( 'selected_id', $older );
+		$selection = rest_do_request( $request )->get_data();
+		self::assertContains( $older, array_column( $selection['items'], 'id' ) );
+	}
+
 	/**
 	 * Test posts endpoint with specific post type parameter.
 	 */

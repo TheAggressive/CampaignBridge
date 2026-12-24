@@ -25,10 +25,10 @@ use CampaignBridge\Domain\Campaign\Delivery_Attempt_Source;
 use CampaignBridge\Domain\Campaign\Delivery_Attempt_Status;
 use CampaignBridge\Domain\Campaign\Delivery_Operation;
 use CampaignBridge\Domain\Campaign\Provider_Error;
+use CampaignBridge\Domain\Campaign\Provider_Error_Category;
 use CampaignBridge\Domain\Campaign\Remote_Campaign_Reference;
 use CampaignBridge\Domain\Campaign\Remote_Campaign_Reference_Source;
 use CampaignBridge\Domain\Campaign\Retryability;
-use CampaignBridge\Domain\Provider\Action_Outcome;
 use CampaignBridge\Domain\Provider\Draft_Content;
 use CampaignBridge\Domain\Provider\Draft_Outcome;
 use CampaignBridge\Domain\Provider\Provider_Capabilities;
@@ -180,11 +180,14 @@ final class Campaign_Draft_Handoff {
 
 		if ( null !== $reference ) {
 			// The draft exists from an earlier request: re-assert the approved audience, envelope, and content.
-			$outcome = $this->gateway->sync_draft( $settings, $reference->remote_id(), $content );
+			$drift = ( new Campaign_Remote_Draft_Guard( $this->gateway ) )->reassert( $settings, $reference->remote_id(), $content, false );
+			if ( null === $drift ) {
+				return $this->finalize( $actor, $campaign, $expected_version, $reference->remote_id(), null, $reference );
+			}
 
-			return Action_Outcome::ACCEPTED === $outcome->status()
-				? $this->finalize( $actor, $campaign, $expected_version, $reference->remote_id(), null, $reference )
-				: $this->provider_failure( $actor, $campaign, $reference, null, $outcome->error(), 'The provider draft exists but could not be brought in line with the approved campaign. Repeat the request to resume.' );
+			return Campaign_Workflow_Error::PROVIDER_FAILED === $drift[0]
+				? $this->provider_failure( $actor, $campaign, $reference, null, $drift[2], $drift[1] )
+				: $this->refuse( $drift[0], $drift[1], $actor, $campaign_id, $campaign );
 		}
 
 		$attempt = $this->attempt( (string) $attempt_id, $campaign_id, $idempotency_key, Delivery_Attempt_Status::PENDING, Retryability::UNKNOWN, null, null );
@@ -193,7 +196,11 @@ final class Campaign_Draft_Handoff {
 			return $this->refuse( Campaign_Workflow_Error::RECONCILIATION_REQUIRED, 'Another draft request is already in progress for this campaign.', $actor, $campaign_id, $campaign );
 		}
 
-		$outcome = $this->gateway->create_draft( $settings, $content );
+		try {
+			$outcome = $this->gateway->create_draft( $settings, $content );
+		} catch ( \Throwable ) {
+			$outcome = Draft_Outcome::from_create_error( Provider_Error::from_category( Provider_Error_Category::UNKNOWN, 'provider_call_failed', 'The provider call failed unexpectedly.', $this->gateway->slug() ) );
+		}
 
 		return match ( $outcome->status() ) {
 			Draft_Outcome::CREATED         => $this->finalize( $actor, $campaign, $expected_version, (string) $outcome->remote_id(), $attempt, null ),
@@ -224,21 +231,19 @@ final class Campaign_Draft_Handoff {
 	 *
 	 * @param string $campaign_id     Campaign ID.
 	 * @param string $idempotency_key Client retry key; the same key replays the first outcome.
-	 * @return array{0: string, 1: string, 2: Delivery_Attempt}|null
+	 * @return array{0: string, 1: string, 2: Delivery_Attempt|null}|null
 	 */
 	private function unresolved_attempt( string $campaign_id, string $idempotency_key ): ?array {
-		$candidates = $this->attempts->for_campaign( $campaign_id, 50 );
-		$same_key   = $this->attempts->find_idempotency( $campaign_id, Delivery_Operation::CREATE_DRAFT, $idempotency_key );
-		if ( null !== $same_key ) {
-			$candidates[] = $same_key;
+		$candidates = $this->attempts->matching_attempts( $campaign_id, array( Delivery_Operation::CREATE_DRAFT ), array( Delivery_Attempt_Status::PENDING, Delivery_Attempt_Status::UNKNOWN, Delivery_Attempt_Status::SUCCEEDED ) );
+		if ( null === $candidates ) {
+			return array( Campaign_Workflow_Error::PERSISTENCE_FAILED, 'Earlier draft requests could not be verified.', null );
 		}
-		foreach ( $candidates as $attempt ) {
-			if ( Delivery_Operation::CREATE_DRAFT !== $attempt->operation() ) {
-				continue;
-			}
-			if ( in_array( $attempt->status(), array( Delivery_Attempt_Status::PENDING, Delivery_Attempt_Status::UNKNOWN, Delivery_Attempt_Status::SUCCEEDED ), true ) ) {
-				return array( Campaign_Workflow_Error::RECONCILIATION_REQUIRED, 'An earlier draft request has an unconfirmed outcome and must be reconciled before another draft is created.', $attempt );
-			}
+		if ( array() !== $candidates ) {
+			return array( Campaign_Workflow_Error::RECONCILIATION_REQUIRED, 'An earlier draft request has an unconfirmed outcome and must be reconciled before another draft is created.', $candidates[0] );
+		}
+		$same_key = $this->attempts->find_idempotency( $campaign_id, Delivery_Operation::CREATE_DRAFT, $idempotency_key );
+		if ( null !== $same_key && Delivery_Attempt_Status::FAILED !== $same_key->status() ) {
+			return array( Campaign_Workflow_Error::RECONCILIATION_REQUIRED, 'An earlier draft request has an unconfirmed outcome and must be reconciled before another draft is created.', $same_key );
 		}
 
 		return null === $same_key

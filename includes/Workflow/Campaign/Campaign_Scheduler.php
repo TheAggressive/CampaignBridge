@@ -471,10 +471,12 @@ final class Campaign_Scheduler {
 		if ( null !== $recorded ) {
 			return $this->replay( $actor, $campaign, $reference, $recorded, $operation );
 		}
-		foreach ( $this->attempts->for_campaign( $campaign->id(), 100 ) as $attempt ) {
-			if ( in_array( $attempt->operation(), self::DELIVERY_OPERATIONS, true ) && in_array( $attempt->status(), array( Delivery_Attempt_Status::PENDING, Delivery_Attempt_Status::UNKNOWN ), true ) ) {
-				return $this->refuse( $operation, Campaign_Workflow_Error::RECONCILIATION_REQUIRED, 'An earlier delivery request for this campaign has an unconfirmed outcome and must be reconciled first.', $actor, $campaign->id(), $campaign, 'failure', $attempt );
-			}
+		$unresolved = $this->attempts->matching_attempts( $campaign->id(), self::DELIVERY_OPERATIONS, array( Delivery_Attempt_Status::PENDING, Delivery_Attempt_Status::UNKNOWN ) );
+		if ( null === $unresolved ) {
+			return $this->refuse( $operation, Campaign_Workflow_Error::PERSISTENCE_FAILED, 'Earlier delivery requests could not be verified.', $actor, $campaign->id(), $campaign );
+		}
+		if ( array() !== $unresolved ) {
+			return $this->refuse( $operation, Campaign_Workflow_Error::RECONCILIATION_REQUIRED, 'An earlier delivery request for this campaign has an unconfirmed outcome and must be reconciled first.', $actor, $campaign->id(), $campaign, 'failure', $unresolved[0] );
 		}
 		if ( $state !== $campaign->state() || null === $reference || $observed !== $reference->observed_state() ) {
 			return $this->refuse( $operation, Campaign_Workflow_Error::INVALID_STATE, sprintf( 'Only a %s campaign can be %s.', str_replace( '_', ' ', $state ), self::past( $operation ) ), $actor, $campaign->id(), $campaign );
