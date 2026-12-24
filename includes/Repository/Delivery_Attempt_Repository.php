@@ -13,6 +13,7 @@ namespace CampaignBridge\Repository;
 use CampaignBridge\Domain\Campaign\Delivery_Attempt;
 use CampaignBridge\Domain\Campaign\Delivery_Attempt_Source;
 use CampaignBridge\Domain\Campaign\Delivery_Attempt_Status;
+use CampaignBridge\Domain\Campaign\Delivery_Operation;
 
 if ( ! defined( 'ABSPATH' ) ) {
 	exit;
@@ -200,6 +201,37 @@ final class Delivery_Attempt_Repository implements Delivery_Attempt_Source {
 			$records[] = $record;
 		}
 		return $records;
+	}
+
+	/**
+	 * {@inheritDoc}
+	 */
+	public function remote_evidence( string $campaign_id ): ?array {
+		if ( ! Schema_Manager::is_current() ) {
+			return null;
+		}
+		global $wpdb;
+		$table = Schema_Manager::table( 'delivery_attempts' );
+		$rows  = $wpdb->get_results( // phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery,WordPress.DB.DirectDatabaseQuery.NoCaching -- One blocking attempt is sufficient when a reference is missing.
+			$wpdb->prepare(
+				"SELECT * FROM {$table} WHERE campaign_id = %s AND operation <> %s AND (status IN (%s, %s, %s) OR remote_correlation IS NOT NULL) ORDER BY created_at ASC, id ASC LIMIT 1", // phpcs:ignore WordPress.DB.PreparedSQL.InterpolatedNotPrepared -- Allowlisted table.
+				$campaign_id,
+				Delivery_Operation::RECONCILE,
+				Delivery_Attempt_Status::PENDING,
+				Delivery_Attempt_Status::UNKNOWN,
+				Delivery_Attempt_Status::SUCCEEDED
+			),
+			ARRAY_A
+		);
+		if ( ! is_array( $rows ) || '' !== $wpdb->last_error ) {
+			return null;
+		}
+		if ( array() === $rows ) {
+			return array();
+		}
+		$attempt = $this->hydrate( $rows[0] );
+
+		return null === $attempt ? null : array( $attempt );
 	}
 
 	/**

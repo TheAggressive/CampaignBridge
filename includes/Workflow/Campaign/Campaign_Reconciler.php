@@ -216,30 +216,41 @@ final class Campaign_Reconciler {
 		}
 
 		$reference = $this->references->get( $campaign_id, $this->drafts->slug() );
+		foreach ( $unresolved as $attempt ) {
+			if ( Delivery_Operation::CREATE_DRAFT === $attempt->operation() && ( null === $reference || $reference->remote_id() !== $attempt->remote_correlation() ) ) {
+				return $this->recover_draft( $actor, $campaign, $attempt, $settings, $reference );
+			}
+		}
 		if ( null !== $reference ) {
 			return $this->follow_provider( $actor, $campaign, $reference, $unresolved, $settings );
 		}
-		foreach ( $unresolved as $attempt ) {
-			if ( Delivery_Operation::CREATE_DRAFT === $attempt->operation() ) {
-				return $this->recover_draft( $actor, $campaign, $attempt, $settings );
-			}
+		$evidence = $this->attempts->remote_evidence( $campaign_id );
+		if ( null === $evidence ) {
+			return $this->refuse( Campaign_Workflow_Error::PERSISTENCE_FAILED, 'Earlier provider requests could not be verified.', $actor, $campaign_id, $campaign );
+		}
+		if ( array() !== $evidence ) {
+			return $this->refuse( Campaign_Workflow_Error::RECONCILIATION_REQUIRED, 'An earlier provider request has lost its remote campaign reference. Check the provider and ask a manager to investigate before further delivery.', $actor, $campaign_id, $campaign, 'unknown', $evidence[0], null, Campaign_Workflow_Error::REASON_MISSING );
 		}
 
-		// Nothing has reached the provider, so there is nothing to reconcile.
 		return Campaign_Reconcile_Result::success( $campaign, null, array() );
 	}
 
 	/**
 	 * Find the draft an unconfirmed create may have made, by its correlation title.
 	 *
-	 * @param Campaign_Actor|null  $actor    Who is acting; null for an automatic background check.
-	 * @param Campaign             $campaign The campaign as read.
-	 * @param Delivery_Attempt     $attempt  The delivery attempt.
-	 * @param array<string, mixed> $settings Decrypted provider settings.
+	 * @param Campaign_Actor|null            $actor    Who is acting; null for an automatic background check.
+	 * @param Campaign                       $campaign The campaign as read.
+	 * @param Delivery_Attempt               $attempt  The delivery attempt.
+	 * @param array<string, mixed>           $settings Decrypted provider settings.
+	 * @param Remote_Campaign_Reference|null $existing A reference already associated with the campaign.
 	 */
-	private function recover_draft( ?Campaign_Actor $actor, Campaign $campaign, Delivery_Attempt $attempt, array $settings ): Campaign_Reconcile_Result {
+	private function recover_draft( ?Campaign_Actor $actor, Campaign $campaign, Delivery_Attempt $attempt, array $settings, ?Remote_Campaign_Reference $existing ): Campaign_Reconcile_Result {
 		$since = gmdate( 'Y-m-d\TH:i:s\Z', (int) strtotime( $attempt->created_at() ) - self::SEARCH_MARGIN_SECONDS );
-		$found = $this->drafts->find_drafts( $settings, Campaign_Draft_Content_Builder::title( $attempt->id() ), $since );
+		try {
+			$found = $this->drafts->find_drafts( $settings, Campaign_Draft_Content_Builder::title( $attempt->id() ), $since );
+		} catch ( \Throwable ) {
+			$found = Provider_Error::from_category( Provider_Error_Category::UNKNOWN, 'provider_call_failed', 'The provider call failed unexpectedly.', $this->drafts->slug() );
+		}
 		if ( $found instanceof Provider_Error ) {
 			return $this->refuse( Campaign_Workflow_Error::PROVIDER_FAILED, 'The provider could not be searched for the draft. Nothing changed.', $actor, $campaign->id(), $campaign, 'failure', $attempt, $found );
 		}
@@ -249,9 +260,19 @@ final class Campaign_Reconciler {
 			return $this->refuse( Campaign_Workflow_Error::RECONCILIATION_REQUIRED, sprintf( 'The provider holds %d drafts for this request. Delete all but one in the provider, then reconcile again.', count( $remote_ids ) ), $actor, $campaign->id(), $campaign, 'unknown', $attempt, null, Campaign_Workflow_Error::REASON_DUPLICATE_DRAFTS );
 		}
 
+		if ( ! $found->is_complete() ) {
+			return $this->refuse( Campaign_Workflow_Error::RECONCILIATION_REQUIRED, 'The provider search is incomplete. A unique draft or its absence could not be confirmed. Reconcile again later.', $actor, $campaign->id(), $campaign, 'unknown', $attempt, null, Campaign_Workflow_Error::REASON_IN_PROGRESS );
+		}
+
 		if ( 1 === count( $remote_ids ) ) {
-			// The draft exists; its content may not have been uploaded, so the next draft request re-asserts it.
-			$reference = Remote_Campaign_Reference::from_array(
+			if ( null !== $existing && $existing->remote_id() !== $remote_ids[0] ) {
+				return $this->refuse( Campaign_Workflow_Error::RECONCILIATION_REQUIRED, 'The provider holds a draft for the earlier request that differs from the linked campaign. Resolve the duplicate in the provider, then reconcile again.', $actor, $campaign->id(), $campaign, 'unknown', $attempt, null, Campaign_Workflow_Error::REASON_DUPLICATE_DRAFTS );
+			}
+			if ( null !== $attempt->remote_correlation() && $attempt->remote_correlation() !== $remote_ids[0] ) {
+				return $this->refuse( Campaign_Workflow_Error::RECONCILIATION_REQUIRED, 'The draft found in the provider conflicts with the ID recorded on the earlier request. Check the provider before continuing.', $actor, $campaign->id(), $campaign, 'unknown', $attempt, null, Campaign_Workflow_Error::REASON_CONTRADICTION );
+			}
+			// The draft exists; keep the existing observation, or record the new identity for content upload.
+			$reference = $existing ?? Remote_Campaign_Reference::from_array(
 				array(
 					'schema_version' => Remote_Campaign_Reference::SCHEMA_VERSION,
 					'campaign_id'    => $campaign->id(),
@@ -265,7 +286,7 @@ final class Campaign_Reconciler {
 			);
 			$succeeded = $this->settled( $attempt, Delivery_Attempt_Status::SUCCEEDED, Retryability::NOT_RETRYABLE, $remote_ids[0] );
 			$written   = $this->transaction->run(
-				fn (): bool => $this->references->add( $reference )
+				fn (): bool => ( null !== $existing || $this->references->add( $reference ) )
 					&& $this->attempts->update_result( $succeeded )
 					&& $this->audits->add( $this->event( $actor, $campaign->id(), 'success', $this->context( $campaign, $campaign, $reference->remote_id(), 'found', array( $succeeded ), false ) ) )
 			);
@@ -275,7 +296,10 @@ final class Campaign_Reconciler {
 				: $this->refuse( Campaign_Workflow_Error::CONFLICT, 'The draft was found, but the campaign changed while it was being recorded. Reconcile again.', $actor, $campaign->id(), $campaign, 'failure', $attempt );
 		}
 
-		if ( ! $found->is_complete() || $this->age( $attempt ) < self::SETTLE_SECONDS ) {
+		if ( null !== $attempt->remote_correlation() ) {
+			return $this->refuse( Campaign_Workflow_Error::RECONCILIATION_REQUIRED, 'The earlier request has a recorded remote ID, but the provider search could not confirm its draft. Check the provider before continuing.', $actor, $campaign->id(), $campaign, 'unknown', $attempt, null, Campaign_Workflow_Error::REASON_INCONCLUSIVE );
+		}
+		if ( $this->age( $attempt ) < self::SETTLE_SECONDS ) {
 			return $this->refuse( Campaign_Workflow_Error::RECONCILIATION_REQUIRED, 'The draft has not been found, but its absence cannot be confirmed yet. Reconcile again later.', $actor, $campaign->id(), $campaign, 'unknown', $attempt, null, Campaign_Workflow_Error::REASON_IN_PROGRESS );
 		}
 
@@ -286,7 +310,7 @@ final class Campaign_Reconciler {
 		);
 
 		return $written
-			? Campaign_Reconcile_Result::success( $campaign, null, array( $failed ) )
+			? Campaign_Reconcile_Result::success( $campaign, $existing, array( $failed ) )
 			: $this->refuse( Campaign_Workflow_Error::CONFLICT, 'The draft request could not be settled. Reconcile again.', $actor, $campaign->id(), $campaign, 'failure', $attempt );
 	}
 
@@ -300,7 +324,11 @@ final class Campaign_Reconciler {
 	 * @param array<string, mixed>         $settings   Decrypted provider settings.
 	 */
 	private function follow_provider( ?Campaign_Actor $actor, Campaign $campaign, Remote_Campaign_Reference $reference, array $unresolved, array $settings ): Campaign_Reconcile_Result {
-		$remote = $this->drafts->inspect_draft( $settings, $reference->remote_id() );
+		try {
+			$remote = $this->drafts->inspect_draft( $settings, $reference->remote_id() );
+		} catch ( \Throwable ) {
+			$remote = Provider_Error::from_category( Provider_Error_Category::UNKNOWN, 'provider_call_failed', 'The provider call failed unexpectedly.', $this->drafts->slug() );
+		}
 		if ( $remote instanceof Provider_Error ) {
 			return Provider_Error_Category::NOT_FOUND === $remote->category()
 				? $this->contradiction( $actor, $campaign, $reference, self::OBSERVED_MISSING, 'The provider no longer has this campaign; it may have been deleted there. Nothing was changed locally. Check the provider before any further delivery.', $unresolved, $remote, Campaign_Workflow_Error::REASON_MISSING )
@@ -319,8 +347,13 @@ final class Campaign_Reconciler {
 			return $this->contradiction( $actor, $campaign, $reference, $observed, 'The provider reports delivery to a different audience or segment than the approved campaign. Check the provider before any further delivery.', $unresolved, null, Campaign_Workflow_Error::REASON_CONTRADICTION );
 		}
 
-		$resolved = array();
-		foreach ( $unresolved as $attempt ) {
+		// Cancellation proves the campaign's terminal state, but cannot prove whether an uncertain delivery request took effect.
+		$cancelled_unconfirmed = Campaign_State::CANCELLED === $target && array() !== $unresolved;
+		$resolved              = array();
+		foreach ( $cancelled_unconfirmed ? array() : $unresolved as $attempt ) {
+			if ( $reference->remote_id() !== $attempt->remote_correlation() ) {
+				return $this->contradiction( $actor, $campaign, $reference, $observed, 'The earlier delivery request identifies a different remote campaign. Check the provider before further delivery.', $unresolved, null, Campaign_Workflow_Error::REASON_CONTRADICTION );
+			}
 			$applied = $this->applied( $attempt->operation(), $target );
 			if ( null === $applied ) {
 				return $this->contradiction( $actor, $campaign, $reference, $observed, sprintf( 'The provider reports the campaign as %s, which does not show whether the earlier %s request took effect. Check the provider.', $remote->status(), str_replace( '_', ' ', $attempt->operation() ) ), $unresolved, null, Campaign_Workflow_Error::REASON_INCONCLUSIVE );
@@ -358,12 +391,16 @@ final class Campaign_Reconciler {
 			$observed = $reference->observed_state();
 		}
 
-		$observation = $this->observation( $reference, $observed, true );
+		$observation = $this->observation( $reference, $observed, ! $cancelled_unconfirmed );
 		$unexplained = $after->state() !== $campaign->state()
 			&& ! in_array( $after->state(), self::PROGRESSIONS[ $campaign->state() ] ?? array(), true )
 			&& array() === array_filter( $resolved, static fn ( Delivery_Attempt $attempt ): bool => Delivery_Attempt_Status::SUCCEEDED === $attempt->status() );
-		$written     = $this->transaction->run(
-			function () use ( $resolved, $observation, $after, $campaign, $actor, $remote, $unexplained ): bool {
+		$context     = $this->context( $campaign, $after, $observation->remote_id(), $remote->status(), $resolved, $unexplained );
+		if ( $cancelled_unconfirmed ) {
+			$context['error_code'] = Campaign_Workflow_Error::RECONCILIATION_REQUIRED;
+		}
+		$written = $this->transaction->run(
+			function () use ( $resolved, $observation, $after, $campaign, $actor, $context, $cancelled_unconfirmed ): bool {
 				foreach ( $resolved as $attempt ) {
 					if ( ! $this->attempts->update_result( $attempt ) ) {
 						return false;
@@ -372,13 +409,17 @@ final class Campaign_Reconciler {
 
 				return $this->references->update_observation( $observation )
 					&& $this->campaigns->compare_and_swap( $after, $campaign->version() )
-					&& $this->audits->add( $this->event( $actor, $campaign->id(), 'success', $this->context( $campaign, $after, $observation->remote_id(), $remote->status(), $resolved, $unexplained ) ) );
+					&& $this->audits->add( $this->event( $actor, $campaign->id(), $cancelled_unconfirmed ? 'unknown' : 'success', $context ) );
 			}
 		);
 
-		return $written
-			? Campaign_Reconcile_Result::success( $after, $observation, $resolved )
-			: $this->refuse( Campaign_Workflow_Error::CONFLICT, 'The campaign changed while it was being reconciled. Reconcile again.', $actor, $campaign->id(), $this->campaigns->get( $campaign->id() ) ?? $campaign );
+		if ( ! $written ) {
+			return $this->refuse( Campaign_Workflow_Error::CONFLICT, 'The campaign changed while it was being reconciled. Reconcile again.', $actor, $campaign->id(), $this->campaigns->get( $campaign->id() ) ?? $campaign );
+		}
+		if ( $cancelled_unconfirmed ) {
+			return Campaign_Reconcile_Result::failure( new Campaign_Workflow_Error( Campaign_Workflow_Error::RECONCILIATION_REQUIRED, 'The provider reports the campaign as cancelled. The outcome of the earlier delivery request remains unconfirmed.', Campaign_Workflow_Error::REASON_INCONCLUSIVE ), $after, $observation, $unresolved[0] );
+		}
+		return Campaign_Reconcile_Result::success( $after, $observation, $resolved );
 	}
 
 	/**

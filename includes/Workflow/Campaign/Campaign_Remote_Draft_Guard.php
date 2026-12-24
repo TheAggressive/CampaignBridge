@@ -10,6 +10,7 @@ declare(strict_types=1);
 namespace CampaignBridge\Workflow\Campaign;
 
 use CampaignBridge\Domain\Campaign\Provider_Error;
+use CampaignBridge\Domain\Campaign\Provider_Error_Category;
 use CampaignBridge\Domain\Provider\Action_Outcome;
 use CampaignBridge\Domain\Provider\Draft_Content;
 use CampaignBridge\Domain\Provider\Provider_Draft_Gateway;
@@ -53,29 +54,35 @@ final class Campaign_Remote_Draft_Guard {
 	 * @return array{0: string, 1: string, 2: Provider_Error|null}|null Refusal, or null when the draft matches.
 	 */
 	public function reassert( array $settings, string $remote_id, Draft_Content $content, bool $whole_audience ): ?array {
-		$before = $this->drafts->inspect_draft( $settings, $remote_id );
-		if ( $before instanceof Provider_Error ) {
-			return array( Campaign_Workflow_Error::PROVIDER_FAILED, 'The provider draft could not be read. Nothing was delivered.', $before );
-		}
-		if ( Remote_Draft_State::DRAFT !== $before->status() ) {
-			return array( Campaign_Workflow_Error::RECONCILIATION_REQUIRED, sprintf( 'The provider campaign is %s, not an unsent draft; it was changed outside CampaignBridge. Reconcile before delivering. Nothing was delivered.', $before->status() ), null );
-		}
+		try {
+			$before = $this->drafts->inspect_draft( $settings, $remote_id );
+			if ( $before instanceof Provider_Error ) {
+				return array( Campaign_Workflow_Error::PROVIDER_FAILED, 'The provider draft could not be read. Nothing was delivered.', $before );
+			}
+			if ( Remote_Draft_State::DRAFT !== $before->status() ) {
+				return array( Campaign_Workflow_Error::RECONCILIATION_REQUIRED, sprintf( 'The provider campaign is %s, not an unsent draft; it was changed outside CampaignBridge. Reconcile before delivering. Nothing was delivered.', $before->status() ), null );
+			}
 
-		$sync = $this->drafts->sync_draft( $settings, $remote_id, $content );
-		if ( Action_Outcome::ACCEPTED !== $sync->status() ) {
-			return array( Campaign_Workflow_Error::PROVIDER_FAILED, 'The provider draft could not be brought in line with the approved campaign. Nothing was delivered.', $sync->error() );
-		}
-		if ( ! $whole_audience ) {
-			return null;
-		}
+			$sync = $this->drafts->sync_draft( $settings, $remote_id, $content );
+			if ( Action_Outcome::ACCEPTED !== $sync->status() ) {
+				return array( Campaign_Workflow_Error::PROVIDER_FAILED, 'The provider draft could not be brought in line with the approved campaign. Nothing was delivered.', $sync->error() );
+			}
+			if ( ! $whole_audience ) {
+				return null;
+			}
 
-		$after = $this->drafts->inspect_draft( $settings, $remote_id );
-		if ( $after instanceof Provider_Error ) {
-			return array( Campaign_Workflow_Error::PROVIDER_FAILED, 'The provider draft could not be verified. Nothing was delivered.', $after );
-		}
+			$after = $this->drafts->inspect_draft( $settings, $remote_id );
+			if ( $after instanceof Provider_Error ) {
+				return array( Campaign_Workflow_Error::PROVIDER_FAILED, 'The provider draft could not be verified. Nothing was delivered.', $after );
+			}
 
-		return $after->matches( $content->audience_id() )
-			? null
-			: array( Campaign_Workflow_Error::RECONCILIATION_REQUIRED, 'The provider draft targets a segment or audience that was not approved. Remove it in the provider, then try again. Nothing was delivered.', null );
+			return $after->matches( $content->audience_id() )
+				? null
+				: array( Campaign_Workflow_Error::RECONCILIATION_REQUIRED, 'The provider draft targets a segment or audience that was not approved. Remove it in the provider, then try again. Nothing was delivered.', null );
+		} catch ( \Throwable ) {
+			$error = Provider_Error::from_category( Provider_Error_Category::UNKNOWN, 'provider_call_failed', 'The provider call failed unexpectedly.', $this->drafts->slug() );
+
+			return array( Campaign_Workflow_Error::PROVIDER_FAILED, 'The provider draft could not be verified. No delivery request was made.', $error );
+		}
 	}
 }

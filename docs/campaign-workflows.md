@@ -321,13 +321,20 @@ authority (`Campaign_Actor::can_deliver()`).
    `/provider-draft` request re-asserts the approved content and finishes.
    No match settles the attempt `failed` and `retryable`, but only after a
    complete search and the settle time. Several matches, or an incomplete
-   search, stay unresolved.
+   search, stay unresolved. Mailchimp recovery reads up to five pages of
+   1,000 campaigns per request. Invalid response rows, inconsistent
+   totals, and overlapping pages cannot establish uniqueness or absence.
+   An existing remote reference only settles another create attempt
+   when the attempt's correlation identifies that same remote campaign.
 4. **Following the provider.** With a reference, the provider status maps
    to a local state: draft → `provider_draft`, scheduled → `scheduled` with
    the provider's send time (`Campaign::schedule_for()` also accepts a new
    time for an already scheduled campaign), sending → `sending`, sent →
    `sent`, canceled → `cancelled`. Each unresolved delivery attempt is
-   `succeeded` when that state shows it took effect, otherwise `failed`.
+   `succeeded` or `failed` only when the state and remote identity
+   establish its outcome. If the provider reports a cancellation while
+   a delivery request remains uncertain, the local campaign becomes
+   `cancelled` and the earlier attempt stays unresolved.
 5. **Contradictions are recorded, not resolved.** A missing remote campaign
    (`missing`), an untracked status such as `canceling` (`other`), a scheduled
    status without a send time, or a status the local state cannot follow

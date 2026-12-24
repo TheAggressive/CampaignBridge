@@ -26,7 +26,7 @@ final class Sequenced_Http_Client implements Http_Client_Interface {
 	/** @var array<int, array{method: string, url: string, args: array<string, mixed>}> */
 	public array $requests = array();
 
-	/** @param array<int, array<string, mixed>|\WP_Error> $responses Responses in call order. */
+	/** @param array<int, array<string, mixed>|\WP_Error|\Throwable> $responses Responses in call order. */
 	public function __construct( private array $responses ) {}
 
 	public function get( string $url, array $args = array() ) {
@@ -66,7 +66,11 @@ final class Sequenced_Http_Client implements Http_Client_Interface {
 			throw new \LogicException( 'Unexpected request: ' . $method . ' ' . $url );
 		}
 
-		return array_shift( $this->responses );
+		$response = array_shift( $this->responses );
+		if ( $response instanceof \Throwable ) {
+			throw $response;
+		}
+		return $response;
 	}
 }
 
@@ -197,6 +201,16 @@ final class Mailchimp_Draft_Gateway_Test extends WP_UnitTestCase {
 		}
 	}
 
+	public function test_upload_exception_preserves_the_known_remote_draft_id(): void {
+		$http = new Sequenced_Http_Client( array( self::reply( 200, '{"id":"mc9876"}' ), new \RuntimeException( 'Upload transport exception' ) ) );
+		$outcome = ( new Mailchimp_Draft_Gateway( $http ) )->create_draft( self::settings(), self::content() );
+
+		self::assertSame( Draft_Outcome::CONTENT_PENDING, $outcome->status() );
+		self::assertSame( 'mc9876', $outcome->remote_id() );
+		self::assertNotNull( $outcome->error() );
+		self::assertSame( array( 'POST', 'PUT' ), array_column( $http->requests, 'method' ) );
+	}
+
 	public function test_sync_re_asserts_audience_envelope_and_content_idempotently(): void {
 		$http    = new Sequenced_Http_Client( array( self::reply( 200 ), self::reply( 200 ) ) );
 		$outcome = ( new Mailchimp_Draft_Gateway( $http ) )->sync_draft( self::settings(), 'mc9876', self::content() );
@@ -315,6 +329,86 @@ final class Mailchimp_Draft_Gateway_Test extends WP_UnitTestCase {
 		foreach ( array( self::reply( 200, 'not json' ), self::reply( 200, '{"campaigns":[]}' ), self::reply( 500 ), new \WP_Error( 'http_request_failed', 'Operation timed out' ) ) as $reply ) {
 			self::assertInstanceOf( Provider_Error::class, ( new Mailchimp_Draft_Gateway( new Sequenced_Http_Client( array( $reply ) ) ) )->find_drafts( self::settings(), 'x', '2026-10-05T11:00:00Z' ) );
 		}
+	}
+
+	/** @dataProvider malformed_search_responses */
+	public function test_malformed_search_responses_cannot_prove_absence( string $body ): void {
+		$http = new Sequenced_Http_Client( array( self::reply( 200, $body ) ) );
+		$result = ( new Mailchimp_Draft_Gateway( $http ) )->find_drafts( self::settings(), 'CampaignBridge attempt-9', '2026-10-05T11:00:00Z' );
+
+		self::assertInstanceOf( Provider_Error::class, $result );
+	}
+
+	public static function malformed_search_responses(): array {
+		return array(
+			'negative total'         => array( '{"total_items":-1,"campaigns":[]}' ),
+			'more rows than total'   => array( '{"total_items":0,"campaigns":[{"id":"mc1","settings":{"title":"Other"}}]}' ),
+			'missing title'          => array( '{"total_items":1,"campaigns":[{"id":"mc1","settings":{}}]}' ),
+			'missing id'             => array( '{"total_items":1,"campaigns":[{"settings":{"title":"Other"}}]}' ),
+			'invalid id'             => array( '{"total_items":1,"campaigns":[{"id":"","settings":{"title":"CampaignBridge attempt-9"}}]}' ),
+			'non-list campaigns'     => array( '{"total_items":1,"campaigns":{"invalid":{"id":"mc1","settings":{"title":"Other"}}}}' ),
+			'empty object campaigns' => array( '{"total_items":0,"campaigns":{}}' ),
+		);
+	}
+
+	public function test_recovery_search_follows_the_next_page_and_proves_uniqueness(): void {
+		$campaigns = array();
+		for ( $i = 0; $i < 1000; ++$i ) {
+			$campaigns[] = array( 'id' => "mc{$i}", 'settings' => array( 'title' => 'Other' ) );
+		}
+		$first = wp_json_encode( array( 'total_items' => 1001, 'campaigns' => $campaigns ) );
+		$second = '{"total_items":1001,"campaigns":[{"id":"mc1000","settings":{"title":"CampaignBridge attempt-9"}}]}';
+		$http = new Sequenced_Http_Client( array( self::reply( 200, $first ), self::reply( 200, $second ) ) );
+
+		$result = ( new Mailchimp_Draft_Gateway( $http ) )->find_drafts( self::settings(), 'CampaignBridge attempt-9', '2026-10-05T11:00:00Z' );
+
+		self::assertInstanceOf( Remote_Draft_Matches::class, $result );
+		self::assertTrue( $result->is_complete() );
+		self::assertSame( array( 'mc1000' ), $result->remote_ids() );
+		self::assertCount( 2, $http->requests );
+		self::assertStringContainsString( 'offset=1000', $http->requests[1]['url'] );
+	}
+
+	public function test_a_search_with_overlapping_pages_cannot_prove_uniqueness(): void {
+		$first = '{"total_items":2,"campaigns":[{"id":"mc1","settings":{"title":"CampaignBridge attempt-9"}}]}';
+		$second = '{"total_items":2,"campaigns":[{"id":"mc1","settings":{"title":"CampaignBridge attempt-9"}}]}';
+		$http = new Sequenced_Http_Client( array( self::reply( 200, $first ), self::reply( 200, $second ) ) );
+
+		$result = ( new Mailchimp_Draft_Gateway( $http ) )->find_drafts( self::settings(), 'CampaignBridge attempt-9', '2026-10-05T11:00:00Z' );
+
+		self::assertInstanceOf( Remote_Draft_Matches::class, $result );
+		self::assertFalse( $result->is_complete() );
+		self::assertSame( array( 'mc1' ), $result->remote_ids() );
+		self::assertCount( 2, $http->requests );
+	}
+
+	public function test_a_changing_total_cannot_prove_a_complete_search(): void {
+		$first  = '{"total_items":2,"campaigns":[{"id":"mc1","settings":{"title":"CampaignBridge attempt-9"}}]}';
+		$second = '{"total_items":3,"campaigns":[{"id":"mc2","settings":{"title":"Other"}}]}';
+		$http   = new Sequenced_Http_Client( array( self::reply( 200, $first ), self::reply( 200, $second ) ) );
+
+		$result = ( new Mailchimp_Draft_Gateway( $http ) )->find_drafts( self::settings(), 'CampaignBridge attempt-9', '2026-10-05T11:00:00Z' );
+
+		self::assertInstanceOf( Remote_Draft_Matches::class, $result );
+		self::assertFalse( $result->is_complete() );
+		self::assertSame( array( 'mc1' ), $result->remote_ids() );
+		self::assertCount( 2, $http->requests );
+	}
+
+	public function test_recovery_search_is_bounded_when_the_provider_keeps_returning_more_pages(): void {
+		$responses = array();
+		for ( $i = 0; $i < 5; ++$i ) {
+			$body = wp_json_encode( array( 'total_items' => 6, 'campaigns' => array( array( 'id' => "mc{$i}", 'settings' => array( 'title' => 'Other' ) ) ) ) );
+			$responses[] = self::reply( 200, $body );
+		}
+		$http = new Sequenced_Http_Client( $responses );
+
+		$result = ( new Mailchimp_Draft_Gateway( $http ) )->find_drafts( self::settings(), 'CampaignBridge attempt-9', '2026-10-05T11:00:00Z' );
+
+		self::assertInstanceOf( Remote_Draft_Matches::class, $result );
+		self::assertFalse( $result->is_complete() );
+		self::assertSame( array(), $result->remote_ids() );
+		self::assertCount( 5, $http->requests );
 	}
 
 	public function test_an_unreadable_inspection_fails_closed(): void {
