@@ -46,6 +46,12 @@ final class Scripted_Draft_Gateway implements Provider_Draft_Gateway {
 	/** @var (\Closure(): void)|null Runs while a sync is in flight, as a concurrent request could. */
 	public ?\Closure $during_sync = null;
 
+	/** @var (\Closure(): void)|null Runs during a provider status read. */
+	public ?\Closure $during_inspect = null;
+
+	/** @var (\Closure(): void)|null Runs during a provider draft search. */
+	public ?\Closure $during_search = null;
+
 	public string $next_remote_id = 'mc0001';
 
 	/** Remote status as the provider would report it. */
@@ -107,6 +113,9 @@ final class Scripted_Draft_Gateway implements Provider_Draft_Gateway {
 
 	public function inspect_draft( array $settings, string $remote_id ): Remote_Draft_State|Provider_Error {
 		++$this->inspections;
+		if ( null !== $this->during_inspect ) {
+			( $this->during_inspect )();
+		}
 
 		return $this->inspect_error ?? Remote_Draft_State::create( $this->remote_status, (string) $this->remote_audience, $this->remote_segmented, $this->remote_send_time );
 	}
@@ -116,6 +125,10 @@ final class Scripted_Draft_Gateway implements Provider_Draft_Gateway {
 			'title' => $title,
 			'since' => $created_after,
 		);
+
+		if ( null !== $this->during_search ) {
+			( $this->during_search )();
+		}
 
 		return $this->found ?? Remote_Draft_Matches::create( array(), true );
 	}

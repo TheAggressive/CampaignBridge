@@ -227,19 +227,19 @@ final class Campaign_Draft_Handoff {
 	}
 
 	/**
-	 * Refuse a new create while an earlier one is unresolved or already settled for this key.
+	 * Refuse a new create when earlier remote work may exist or this key was already settled.
 	 *
 	 * @param string $campaign_id     Campaign ID.
 	 * @param string $idempotency_key Client retry key; the same key replays the first outcome.
 	 * @return array{0: string, 1: string, 2: Delivery_Attempt|null}|null
 	 */
 	private function unresolved_attempt( string $campaign_id, string $idempotency_key ): ?array {
-		$candidates = $this->attempts->matching_attempts( $campaign_id, array( Delivery_Operation::CREATE_DRAFT ), array( Delivery_Attempt_Status::PENDING, Delivery_Attempt_Status::UNKNOWN, Delivery_Attempt_Status::SUCCEEDED ) );
+		$candidates = $this->attempts->remote_evidence( $campaign_id );
 		if ( null === $candidates ) {
-			return array( Campaign_Workflow_Error::PERSISTENCE_FAILED, 'Earlier draft requests could not be verified.', null );
+			return array( Campaign_Workflow_Error::PERSISTENCE_FAILED, 'Earlier provider requests could not be verified.', null );
 		}
 		if ( array() !== $candidates ) {
-			return array( Campaign_Workflow_Error::RECONCILIATION_REQUIRED, 'An earlier draft request has an unconfirmed outcome and must be reconciled before another draft is created.', $candidates[0] );
+			return array( Campaign_Workflow_Error::RECONCILIATION_REQUIRED, 'An earlier provider request has an unconfirmed outcome or missing remote reference. Reconcile it before creating another draft.', $candidates[0] );
 		}
 		$same_key = $this->attempts->find_idempotency( $campaign_id, Delivery_Operation::CREATE_DRAFT, $idempotency_key );
 		if ( null !== $same_key && Delivery_Attempt_Status::FAILED !== $same_key->status() ) {

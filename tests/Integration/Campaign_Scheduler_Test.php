@@ -131,6 +131,10 @@ final class Stale_Attempt_View implements Delivery_Attempt_Source {
 		return array();
 	}
 
+	public function remote_evidence( string $campaign_id ): ?array {
+		return array();
+	}
+
 	public function count_operation_since( string $campaign_id, string $operation, string $since ): ?int {
 		return $this->inner->count_operation_since( $campaign_id, $operation, $since );
 	}
@@ -327,6 +331,22 @@ final class Campaign_Scheduler_Test extends Test_Case {
 				Campaign_Workflow_Error::RECONCILIATION_REQUIRED,
 			),
 			'draft deleted'             => array( static fn ( Scripted_Draft_Gateway $drafts ) => $drafts->sync_outcomes = array( Action_Outcome::from_error( Provider_Error::from_category( Provider_Error_Category::NOT_FOUND, 'mailchimp_not_found', 'Not found.', 'mailchimp' ) ) ), Campaign_Workflow_Error::PROVIDER_FAILED ),
+			'provider sync exception'   => array(
+				static function ( Scripted_Draft_Gateway $drafts ): void {
+					$drafts->during_sync = static function (): void {
+						throw new \RuntimeException( 'Provider sync failed unexpectedly' );
+					};
+				},
+				Campaign_Workflow_Error::PROVIDER_FAILED,
+			),
+			'provider read exception'   => array(
+				static function ( Scripted_Draft_Gateway $drafts ): void {
+					$drafts->during_inspect = static function (): void {
+						throw new \RuntimeException( 'Provider status failed unexpectedly' );
+					};
+				},
+				Campaign_Workflow_Error::PROVIDER_FAILED,
+			),
 			'draft unreadable'          => array( static fn ( Scripted_Draft_Gateway $drafts ) => $drafts->inspect_error = Provider_Error::timeout( 'mailchimp_connection_timeout', 'Timed out.', 'mailchimp' ), Campaign_Workflow_Error::PROVIDER_FAILED ),
 		);
 	}

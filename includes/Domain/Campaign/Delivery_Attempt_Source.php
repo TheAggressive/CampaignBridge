@@ -66,6 +66,14 @@ interface Delivery_Attempt_Source {
 	public function matching_attempts( string $campaign_id, array $operations, array $statuses ): ?array;
 
 	/**
+	 * Evidence that a remote campaign may already exist, when its local reference is missing.
+	 *
+	 * @param string $campaign_id Campaign ID.
+	 * @return array<int, Delivery_Attempt>|null One blocking attempt, an empty array when absent, or null when unreadable.
+	 */
+	public function remote_evidence( string $campaign_id ): ?array;
+
+	/**
 	 * Count attempts for an operation in a rolling time window.
 	 *
 	 * @param string $campaign_id Campaign ID.

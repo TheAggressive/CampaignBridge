@@ -253,6 +253,41 @@ final class Campaign_Draft_Handoff_Test extends Test_Case {
 		self::assertSame( 1, $this->gateway->creates );
 	}
 
+	/** @dataProvider unlinked_remote_requests */
+	public function test_a_missing_reference_with_remote_evidence_blocks_new_draft_creation( string $operation, string $status, string $retryability ): void {
+		$campaign = $this->approved_campaign();
+		$now      = ( new System_Clock() )->now();
+		$attempt  = Delivery_Attempt::from_array(
+			array(
+				'schema_version'     => Delivery_Attempt::SCHEMA_VERSION,
+				'id'                 => 'earlier-send',
+				'campaign_id'        => $campaign->id(),
+				'operation'          => $operation,
+				'idempotency_key'    => 'earlier-send',
+				'status'             => $status,
+				'retryability'       => $retryability,
+				'remote_correlation' => 'lost-remote-id',
+				'created_at'         => $now,
+				'updated_at'         => $now,
+			)
+		);
+		self::assertTrue( $this->attempts->add( $attempt ) );
+
+		$result = $this->handoff->create_draft( $this->approver, $campaign->id(), $campaign->version(), 'new-create', self::settings() );
+
+		self::assertSame( Campaign_Workflow_Error::RECONCILIATION_REQUIRED, $result->error()?->code() );
+		self::assertSame( 0, $this->gateway->creates );
+		self::assertNull( $this->references->get( $campaign->id(), 'mailchimp' ) );
+	}
+
+	public static function unlinked_remote_requests(): array {
+		return array(
+			'unconfirmed send' => array( 'send', 'unknown', 'unknown' ),
+			'confirmed create' => array( 'create_draft', 'succeeded', 'not_retryable' ),
+			'failed upload'    => array( 'create_draft', 'failed', 'retryable' ),
+		);
+	}
+
 	public function test_provider_exception_is_recorded_as_an_unconfirmed_create(): void {
 		$campaign = $this->approved_campaign();
 		$this->gateway->during_create = static function (): void {

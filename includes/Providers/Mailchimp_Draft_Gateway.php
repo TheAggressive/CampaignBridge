@@ -44,8 +44,11 @@ final class Mailchimp_Draft_Gateway implements Provider_Draft_Gateway {
 	/** Seconds to wait for a draft mutation before the outcome is unknown. */
 	private const TIMEOUT = 20;
 
-	/** Most campaigns one recovery search reads; Mailchimp's page maximum. */
+	/** Mailchimp's maximum page size. */
 	private const SEARCH_LIMIT = 1000;
+
+	/** Bound the number of reads in one synchronous recovery request. */
+	private const SEARCH_PAGES = 5;
 
 	/**
 	 * Injected HTTP transport.
@@ -112,7 +115,12 @@ final class Mailchimp_Draft_Gateway implements Provider_Draft_Gateway {
 			return Draft_Outcome::from_create_error( Mailchimp_Errors::unexpected_response() );
 		}
 
-		$error = $this->upload( $api_key, $remote_id, $content );
+		try {
+			$error = $this->upload( $api_key, $remote_id, $content );
+		} catch ( \Throwable ) {
+			// The create succeeded and its identity is known, even when the upload fails unexpectedly.
+			$error = Provider_Error::from_category( Provider_Error_Category::UNKNOWN, 'provider_call_failed', 'The provider content upload failed unexpectedly.', $this->slug() );
+		}
 
 		return null === $error ? Draft_Outcome::created( $remote_id ) : Draft_Outcome::content_pending( $remote_id, $error );
 	}
@@ -213,48 +221,80 @@ final class Mailchimp_Draft_Gateway implements Provider_Draft_Gateway {
 			return Mailchimp_Errors::for_category( Provider_Error_Category::VALIDATION );
 		}
 
-		$query    = http_build_query(
-			array(
-				'since_create_time' => $since,
-				'count'             => self::SEARCH_LIMIT,
-				'sort_field'        => 'create_time',
-				'sort_dir'          => 'ASC',
-				'fields'            => 'total_items,campaigns.id,campaigns.settings.title',
-			),
-			'',
-			'&',
-			PHP_QUERY_RFC3986
-		);
-		$response = $this->http->get(
-			Mailchimp_Provider::build_api_url( $api_key, '/campaigns' ) . '?' . $query,
-			array(
-				'headers'               => array( 'Authorization' => 'Bearer ' . $api_key ),
-				'timeout'               => self::TIMEOUT,
-				'campaignbridge_retry'  => Provider_Retry_Policy::may_replay( Provider_Retry_Policy::DRAFT_UPDATE ),
-				'campaignbridge_origin' => Mailchimp_Provider::origin(),
-			)
-		);
-		$error    = $this->failure( $response );
-		if ( null !== $error ) {
-			return $error;
-		}
+		$offset         = 0;
+		$expected_total = null;
+		$seen           = array();
+		$matches        = array();
 
-		$decoded   = json_decode( is_array( $response ) && is_string( $response['body'] ?? null ) ? $response['body'] : '', true );
-		$campaigns = is_array( $decoded ) ? ( $decoded['campaigns'] ?? null ) : null;
-		$total     = is_array( $decoded ) ? ( $decoded['total_items'] ?? null ) : null;
-		if ( ! is_array( $campaigns ) || ! is_int( $total ) ) {
-			return Mailchimp_Errors::unexpected_response();
-		}
+		for ( $page = 0; $page < self::SEARCH_PAGES; ++$page ) {
+			$query    = http_build_query(
+				array(
+					'since_create_time' => $since,
+					'count'             => self::SEARCH_LIMIT,
+					'offset'            => $offset,
+					'sort_field'        => 'create_time',
+					'sort_dir'          => 'ASC',
+					'fields'            => 'total_items,campaigns.id,campaigns.settings.title',
+				),
+				'',
+				'&',
+				PHP_QUERY_RFC3986
+			);
+			$response = $this->http->get(
+				Mailchimp_Provider::build_api_url( $api_key, '/campaigns' ) . '?' . $query,
+				array(
+					'headers'               => array( 'Authorization' => 'Bearer ' . $api_key ),
+					'timeout'               => self::TIMEOUT,
+					'campaignbridge_retry'  => Provider_Retry_Policy::may_replay( Provider_Retry_Policy::DRAFT_UPDATE ),
+					'campaignbridge_origin' => Mailchimp_Provider::origin(),
+				)
+			);
+			$error    = $this->failure( $response );
+			if ( null !== $error ) {
+				return $error;
+			}
 
-		$matches = array();
-		foreach ( $campaigns as $campaign ) {
-			$campaign_title = is_array( $campaign ) ? ( $campaign['settings']['title'] ?? null ) : null;
-			if ( is_string( $campaign['id'] ?? null ) && $campaign_title === $title ) {
-				$matches[] = $campaign['id'];
+			$decoded   = json_decode( is_array( $response ) && is_string( $response['body'] ?? null ) ? $response['body'] : '' );
+			$campaigns = is_object( $decoded ) ? ( $decoded->campaigns ?? null ) : null;
+			$total     = is_object( $decoded ) ? ( $decoded->total_items ?? null ) : null;
+			if ( ! is_array( $campaigns ) || ! is_int( $total ) || 0 > $total || self::SEARCH_LIMIT < count( $campaigns ) ) {
+				return Mailchimp_Errors::unexpected_response();
+			}
+			if ( null !== $expected_total && $total !== $expected_total ) {
+				// A changing collection cannot prove that a match is unique or absent.
+				return Remote_Draft_Matches::create( $matches, false );
+			}
+			$expected_total = $total;
+			if ( $total < $offset + count( $campaigns ) ) {
+				return Mailchimp_Errors::unexpected_response();
+			}
+
+			foreach ( $campaigns as $campaign ) {
+				$id             = is_object( $campaign ) ? ( $campaign->id ?? null ) : null;
+				$campaign_title = is_object( $campaign ) && is_object( $campaign->settings ?? null ) ? ( $campaign->settings->title ?? null ) : null;
+				if ( ! is_string( $id ) || 1 !== preg_match( '/^[A-Za-z0-9][A-Za-z0-9_-]{0,63}$/D', $id ) || ! is_string( $campaign_title ) ) {
+					return Mailchimp_Errors::unexpected_response();
+				}
+				if ( isset( $seen[ $id ] ) ) {
+					// Overlapping pages may have skipped another campaign.
+					return Remote_Draft_Matches::create( $matches, false );
+				}
+				$seen[ $id ] = true;
+				if ( $campaign_title === $title ) {
+					$matches[] = $id;
+				}
+			}
+
+			$offset += count( $campaigns );
+			if ( $offset === $total ) {
+				return Remote_Draft_Matches::create( $matches, true );
+			}
+			if ( array() === $campaigns ) {
+				break;
 			}
 		}
 
-		return Remote_Draft_Matches::create( $matches, count( $campaigns ) >= $total );
+		return Remote_Draft_Matches::create( $matches, false );
 	}
 
 	/**

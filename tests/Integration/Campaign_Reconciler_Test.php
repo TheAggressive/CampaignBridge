@@ -461,7 +461,7 @@ final class Campaign_Reconciler_Test extends Test_Case {
 
 	public function test_a_pending_request_is_left_alone_until_it_cannot_still_be_in_flight(): void {
 		$campaign = $this->provider_draft_campaign();
-		$this->add_attempt( $campaign, Delivery_Operation::SCHEDULE, 'pending', 'mc0001' );
+		$this->add_attempt( $campaign, Delivery_Operation::SCHEDULE, 'pending', $this->references->get( $campaign->id(), 'mailchimp' )?->remote_id() );
 		$this->provider_reports( Remote_Draft_State::SCHEDULED, self::SEND_AT );
 
 		$early = $this->reconciler->reconcile( $this->sender, $campaign->id(), self::settings() );
@@ -590,6 +590,51 @@ final class Campaign_Reconciler_Test extends Test_Case {
 		self::assertSame( 'unknown', $this->attempts->for_campaign( $campaign->id() )[0]->status() );
 	}
 
+	public function test_an_exception_during_reconciliation_is_a_provider_failure(): void {
+		$campaign = $this->unknown_after( 'schedule' );
+		$this->drafts->during_inspect = static function (): void {
+			throw new \RuntimeException( 'Inspection failed unexpectedly' );
+		};
+
+		$result = $this->reconciler->reconcile( $this->sender, $campaign->id(), self::settings() );
+
+		self::assertSame( Campaign_Workflow_Error::PROVIDER_FAILED, $result->error()?->code() );
+		self::assertSame( 'provider_call_failed', $result->provider_error()?->code() );
+		self::assertSame( $campaign->to_array(), $this->campaigns->get( $campaign->id() )?->to_array() );
+		self::assertSame( 'unknown', $this->attempts->find_idempotency( $campaign->id(), 'schedule', 'schedule-1' )?->status() );
+	}
+
+	/** @dataProvider cancelled_delivery_operations */
+	public function test_a_cancelled_provider_campaign_does_not_prove_an_uncertain_delivery( string $operation ): void {
+		$campaign = $this->unknown_after( $operation );
+		$this->provider_reports( Remote_Draft_State::CANCELED );
+		$this->clock->now += Campaign_Reconciler::SETTLE_SECONDS;
+
+		$result = $this->reconciler->reconcile( $this->sender, $campaign->id(), self::settings() );
+
+		self::assertSame( Campaign_Workflow_Error::RECONCILIATION_REQUIRED, $result->error()?->code() );
+		self::assertSame( Campaign_Workflow_Error::REASON_INCONCLUSIVE, $result->error()?->reason() );
+		self::assertSame( Campaign_State::CANCELLED, $this->campaigns->get( $campaign->id() )?->state() );
+		self::assertSame( 'unknown', $this->attempts->find_idempotency( $campaign->id(), $operation, $operation . '-1' )?->status() );
+		self::assertSame( 'canceled', $this->references->get( $campaign->id(), 'mailchimp' )?->observed_state() );
+	}
+
+	public static function cancelled_delivery_operations(): array {
+		return array( 'schedule' => array( 'schedule' ), 'send' => array( 'send' ), 'unschedule' => array( 'unschedule' ) );
+	}
+
+	public function test_a_confirmed_schedule_that_was_cancelled_reconciles_to_the_terminal_state(): void {
+		$campaign = $this->scheduled_campaign();
+		$this->provider_reports( Remote_Draft_State::CANCELED );
+
+		$result = $this->reconciler->reconcile( $this->sender, $campaign->id(), self::settings() );
+
+		self::assertTrue( $result->is_success() );
+		self::assertSame( Campaign_State::CANCELLED, $result->campaign()?->state() );
+		self::assertSame( 'succeeded', $this->attempts->find_idempotency( $campaign->id(), 'schedule', 'schedule-0' )?->status() );
+		self::assertSame( 'canceled', $result->reference()?->observed_state() );
+	}
+
 	public function test_a_concurrent_change_wins_and_reconciliation_writes_nothing(): void {
 		$campaign = $this->unknown_after( 'schedule' );
 		$this->provider_reports( Remote_Draft_State::SCHEDULED, self::SEND_AT );
@@ -665,6 +710,102 @@ final class Campaign_Reconciler_Test extends Test_Case {
 		$this->drafts->found = Remote_Draft_Matches::create( array(), true );
 		$settled             = $this->reconciler->reconcile( $this->sender, $campaign->id(), self::settings() );
 		self::assertSame( array( 'failed', 'retryable' ), array( $settled->resolved_attempts()[0]->status(), $settled->resolved_attempts()[0]->retryability() ) );
+		self::assertNull( $this->references->get( $campaign->id(), 'mailchimp' ) );
+	}
+
+	public function test_one_match_from_an_incomplete_search_does_not_recover_a_draft(): void {
+		$campaign = $this->approved_campaign();
+		$attempt  = $this->add_attempt( $campaign, Delivery_Operation::CREATE_DRAFT, 'unknown', null );
+		$this->drafts->found = Remote_Draft_Matches::create( array( 'mc7777' ), false );
+
+		$result = $this->reconciler->reconcile( $this->sender, $campaign->id(), self::settings() );
+
+		self::assertSame( Campaign_Workflow_Error::RECONCILIATION_REQUIRED, $result->error()?->code() );
+		self::assertNull( $this->references->get( $campaign->id(), 'mailchimp' ) );
+		self::assertSame( 'unknown', $this->attempts->get( $attempt->id() )?->status() );
+	}
+
+	public function test_a_known_reference_does_not_prove_an_unrelated_create_request(): void {
+		$campaign = $this->provider_draft_campaign();
+		$attempt  = $this->add_attempt( $campaign, Delivery_Operation::CREATE_DRAFT, 'unknown', null );
+		$reference = $this->references->get( $campaign->id(), 'mailchimp' );
+		$this->drafts->found = Remote_Draft_Matches::create( array( 'other-remote-draft' ), true );
+
+		$result = $this->reconciler->reconcile( $this->sender, $campaign->id(), self::settings() );
+
+		self::assertSame( Campaign_Workflow_Error::REASON_DUPLICATE_DRAFTS, $result->error()?->reason() );
+		self::assertSame( 'unknown', $this->attempts->get( $attempt->id() )?->status() );
+		self::assertSame( $reference?->to_array(), $this->references->get( $campaign->id(), 'mailchimp' )?->to_array() );
+	}
+
+	/** @dataProvider prior_create_outcomes */
+	public function test_recovery_preserves_an_existing_reference_when_settling_an_older_create( bool $found ): void {
+		$campaign = $this->provider_draft_campaign();
+		$attempt  = $this->add_attempt( $campaign, Delivery_Operation::CREATE_DRAFT, 'unknown', null );
+		$reference = $this->references->get( $campaign->id(), 'mailchimp' );
+		self::assertNotNull( $reference );
+		$this->clock->now += Campaign_Reconciler::SETTLE_SECONDS;
+		$this->drafts->found = Remote_Draft_Matches::create( $found ? array( $reference->remote_id() ) : array(), true );
+
+		$result = $this->reconciler->reconcile( $this->sender, $campaign->id(), self::settings() );
+
+		self::assertTrue( $result->is_success() );
+		self::assertSame( $found ? 'succeeded' : 'failed', $this->attempts->get( $attempt->id() )?->status() );
+		self::assertSame( $found ? $reference->remote_id() : null, $this->attempts->get( $attempt->id() )?->remote_correlation() );
+		self::assertSame( $reference->to_array(), $result->reference()?->to_array() );
+		self::assertSame( $reference->to_array(), $this->references->get( $campaign->id(), 'mailchimp' )?->to_array() );
+	}
+
+	public static function prior_create_outcomes(): array {
+		return array( 'matched existing draft' => array( true ), 'earlier request absent' => array( false ) );
+	}
+
+	/** @dataProvider unlinked_remote_evidence */
+	public function test_an_unresolved_delivery_without_a_reference_does_not_reconcile_successfully( string $operation, string $status, ?string $correlation ): void {
+		$campaign = $this->approved_campaign();
+		$attempt  = $this->add_attempt( $campaign, $operation, $status, $correlation );
+
+		$result = $this->reconciler->reconcile( $this->sender, $campaign->id(), self::settings() );
+
+		self::assertSame( Campaign_Workflow_Error::RECONCILIATION_REQUIRED, $result->error()?->code() );
+		self::assertSame( Campaign_Workflow_Error::REASON_MISSING, $result->error()?->reason() );
+		self::assertSame( $status, $this->attempts->get( $attempt->id() )?->status() );
+		self::assertSame( 0, $this->drafts->inspections );
+	}
+
+	public static function unlinked_remote_evidence(): array {
+		return array(
+			'unconfirmed send' => array( Delivery_Operation::SEND, 'unknown', 'lost-reference' ),
+			'unconfirmed test' => array( Delivery_Operation::TEST_SEND, 'unknown', 'lost-reference' ),
+			'confirmed create' => array( Delivery_Operation::CREATE_DRAFT, 'succeeded', 'lost-reference' ),
+			'failed upload'    => array( Delivery_Operation::CREATE_DRAFT, 'failed', 'lost-reference' ),
+		);
+	}
+
+	public function test_delivery_evidence_for_another_remote_campaign_cannot_settle_the_attempt(): void {
+		$campaign = $this->provider_draft_campaign();
+		$attempt  = $this->add_attempt( $campaign, Delivery_Operation::SEND, 'unknown', 'different-remote-id' );
+		$this->provider_reports( Remote_Draft_State::SENT, self::SEND_AT );
+
+		$result = $this->reconciler->reconcile( $this->sender, $campaign->id(), self::settings() );
+
+		self::assertSame( Campaign_Workflow_Error::RECONCILIATION_REQUIRED, $result->error()?->code() );
+		self::assertSame( Campaign_Workflow_Error::REASON_CONTRADICTION, $result->error()?->reason() );
+		self::assertSame( 'unknown', $this->attempts->get( $attempt->id() )?->status() );
+	}
+
+	public function test_an_exception_during_draft_search_is_a_provider_failure(): void {
+		$campaign = $this->approved_campaign();
+		$attempt  = $this->add_attempt( $campaign, Delivery_Operation::CREATE_DRAFT, 'unknown', null );
+		$this->drafts->during_search = static function (): void {
+			throw new \RuntimeException( 'Search failed unexpectedly' );
+		};
+
+		$result = $this->reconciler->reconcile( $this->sender, $campaign->id(), self::settings() );
+
+		self::assertSame( Campaign_Workflow_Error::PROVIDER_FAILED, $result->error()?->code() );
+		self::assertSame( 'provider_call_failed', $result->provider_error()?->code() );
+		self::assertSame( 'unknown', $this->attempts->get( $attempt->id() )?->status() );
 		self::assertNull( $this->references->get( $campaign->id(), 'mailchimp' ) );
 	}
 
