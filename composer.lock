@@ -994,11 +994,11 @@
         },
         {
             "name": "phpstan/phpstan",
-            "version": "2.4.0",
+            "version": "2.4.1",
             "dist": {
                 "type": "zip",
-                "url": "https://api.github.com/repos/phpstan/phpstan/zipball/ea68c21b4f16a6969196a8c663dcf58e7bae5504",
-                "reference": "ea68c21b4f16a6969196a8c663dcf58e7bae5504",
+                "url": "https://api.github.com/repos/phpstan/phpstan/zipball/bbf7021779e4d878e07921175373886dc8464944",
+                "reference": "bbf7021779e4d878e07921175373886dc8464944",
                 "shasum": ""
             },
             "require": {
@@ -1054,7 +1054,7 @@
                     "type": "github"
                 }
             ],
-            "time": "2026-12-04T09:27:29+00:00"
+            "time": "2026-12-21T22:18:31+00:00"
         },
         {
             "name": "phpstan/phpstan-phpunit",
@@ -2909,28 +2909,28 @@
         },
         {
             "name": "wp-cli/mustangostang-spyc",
-            "version": "0.6.7",
+            "version": "0.6.9",
             "source": {
                 "type": "git",
                 "url": "https://github.com/wp-cli/spyc.git",
-                "reference": "8adbd399bc819c19e36f4aab0aeeb3b918793e1c"
+                "reference": "e3e20fe4eeb46e732868d821d226c5c81e4a3528"
             },
             "dist": {
                 "type": "zip",
-                "url": "https://api.github.com/repos/wp-cli/spyc/zipball/8adbd399bc819c19e36f4aab0aeeb3b918793e1c",
-                "reference": "8adbd399bc819c19e36f4aab0aeeb3b918793e1c",
+                "url": "https://api.github.com/repos/wp-cli/spyc/zipball/e3e20fe4eeb46e732868d821d226c5c81e4a3528",
+                "reference": "e3e20fe4eeb46e732868d821d226c5c81e4a3528",
                 "shasum": ""
             },
             "require": {
-                "php": ">=5.3.1"
+                "php": ">=7.2.24"
             },
             "require-dev": {
-                "phpunit/phpunit": "4.3.*@dev"
+                "wp-cli/wp-cli-tests": "^5"
             },
             "type": "library",
             "extra": {
                 "branch-alias": {
-                    "dev-master": "0.5.x-dev"
+                    "dev-master": "0.6.x-dev"
                 }
             },
             "autoload": {
@@ -2952,11 +2952,11 @@
                 }
             ],
             "description": "A simple YAML loader/dumper class for PHP (WP-CLI fork)",
-            "homepage": "https://github.com/mustangostang/spyc/",
+            "homepage": "https://github.com/wp-cli/spyc",
             "support": {
-                "source": "https://github.com/wp-cli/spyc/tree/0.6.7"
+                "source": "https://github.com/wp-cli/spyc/tree/0.6.9"
             },
-            "time": "2026-10-06T08:59:48+00:00"
+            "time": "2026-12-22T17:48:37+00:00"
         },
         {
             "name": "wp-cli/php-cli-tools",
